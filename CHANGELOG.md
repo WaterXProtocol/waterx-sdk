@@ -16,6 +16,10 @@ from the version number alone.
 
 ## [Unreleased]
 
+### Added
+
+- Build and read Predict v9 parlay and system-bet tickets, including atomic group placement, user claim and close builders, and keeper fill and settlement builders ([contract #176](https://github.com/WaterXProtocol/waterx-contract/pull/176)).
+
 ## [7.0.0] - 2026-11-16
 
 _MAJOR: the SDK is aligned with perp contract v4 (queued execution, waterx-contract #167) and

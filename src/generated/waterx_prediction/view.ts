@@ -147,6 +147,81 @@ export function positionSettlement(options: PositionSettlementOptions) {
         typeArguments: options.typeArguments
     });
 }
+export interface AccountParlaysArguments {
+    marketRegistry: RawTransactionArgument<string>;
+    accountId: RawTransactionArgument<string>;
+    cursor: RawTransactionArgument<number | bigint | null>;
+    limit: RawTransactionArgument<number | bigint>;
+}
+export interface AccountParlaysOptions {
+    package?: string;
+    arguments: AccountParlaysArguments | [
+        marketRegistry: RawTransactionArgument<string>,
+        accountId: RawTransactionArgument<string>,
+        cursor: RawTransactionArgument<number | bigint | null>,
+        limit: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/**
+ * Newest first, including SystemBet children. Start with None; pass back the
+ * returned cursor for the next page. IDs and snapshots have the same order.
+ */
+export function accountParlays(options: AccountParlaysOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        '0x2::object::ID',
+        '0x1::option::Option<u64>',
+        'u64'
+    ] satisfies (string | null)[];
+    const parameterNames = ["marketRegistry", "accountId", "cursor", "limit"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'view',
+        function: 'account_parlays',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface AccountSystemBetsArguments {
+    marketRegistry: RawTransactionArgument<string>;
+    accountId: RawTransactionArgument<string>;
+    cursor: RawTransactionArgument<number | bigint | null>;
+    limit: RawTransactionArgument<number | bigint>;
+}
+export interface AccountSystemBetsOptions {
+    package?: string;
+    arguments: AccountSystemBetsArguments | [
+        marketRegistry: RawTransactionArgument<string>,
+        accountId: RawTransactionArgument<string>,
+        cursor: RawTransactionArgument<number | bigint | null>,
+        limit: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** Newest first. The cursor is scoped to this account, registry and ticket kind. */
+export function accountSystemBets(options: AccountSystemBetsOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        '0x2::object::ID',
+        '0x1::option::Option<u64>',
+        'u64'
+    ] satisfies (string | null)[];
+    const parameterNames = ["marketRegistry", "accountId", "cursor", "limit"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'view',
+        function: 'account_system_bets',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
 export interface RegistryArguments {
     marketRegistry: RawTransactionArgument<string>;
 }

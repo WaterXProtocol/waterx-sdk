@@ -6,6 +6,7 @@ import { bcs } from '@mysten/sui/bcs';
 import * as position from './position.ts';
 import * as outcome from './outcome.ts';
 import * as type_name from './deps/std/type_name.ts';
+import * as parlay from './parlay.ts';
 const $moduleName = '@waterx/prediction::events';
 export const KeeperAdded = new MoveStruct({ name: `${$moduleName}::KeeperAdded`, fields: {
         global_config_id: bcs.Address,
@@ -363,4 +364,68 @@ export const VoucherPositionSettled = new MoveStruct({ name: `${$moduleName}::Vo
         voucher_returned: bcs.u64(),
         event_ts: bcs.u64(),
         settlement_coin_type: type_name.TypeName
+    } });
+export const ParlayPlaced: MoveStruct<any, any> = new MoveStruct({ name: `${$moduleName}::ParlayPlaced`, fields: {
+        market_registry_id: bcs.Address,
+        parlay_id: bcs.u64(),
+        account_id: bcs.Address,
+        legs: bcs.vector(parlay.ParlayLeg),
+        stake: bcs.u64(),
+        indicative_gross_payout: bcs.u64(),
+        expires_at_ms: bcs.u64(),
+        use_voucher: bcs.bool(),
+        event_ts: bcs.u64()
+    } });
+export const ParlayFilled = new MoveStruct({ name: `${$moduleName}::ParlayFilled`, fields: {
+        market_registry_id: bcs.Address,
+        parlay_id: bcs.u64(),
+        position_id: bcs.u64(),
+        stake: bcs.u64(),
+        gross_payout: bcs.u64(),
+        leg_prices: bcs.vector(bcs.u128()),
+        event_ts: bcs.u64()
+    } });
+export const ParlayCancelled = new MoveStruct({ name: `${$moduleName}::ParlayCancelled`, fields: {
+        market_registry_id: bcs.Address,
+        parlay_id: bcs.u64(),
+        account_id: bcs.Address,
+        event_ts: bcs.u64()
+    } });
+export const ParlayCloseRequested = new MoveStruct({ name: `${$moduleName}::ParlayCloseRequested`, fields: {
+        market_registry_id: bcs.Address,
+        parlay_id: bcs.u64(),
+        account_id: bcs.Address,
+        min_proceeds: bcs.u64(),
+        expires_at_ms: bcs.u64(),
+        event_ts: bcs.u64()
+    } });
+export const ParlayCloseCancelled = new MoveStruct({ name: `${$moduleName}::ParlayCloseCancelled`, fields: {
+        market_registry_id: bcs.Address,
+        parlay_id: bcs.u64(),
+        account_id: bcs.Address,
+        event_ts: bcs.u64()
+    } });
+export const ParlayClosed = new MoveStruct({ name: `${$moduleName}::ParlayClosed`, fields: {
+        market_registry_id: bcs.Address,
+        parlay_id: bcs.u64(),
+        account_id: bcs.Address,
+        proceeds: bcs.u64(),
+        event_ts: bcs.u64()
+    } });
+export const ParlayResolved = new MoveStruct({ name: `${$moduleName}::ParlayResolved`, fields: {
+        market_registry_id: bcs.Address,
+        parlay_id: bcs.u64(),
+        outcome: outcome.Outcome,
+        gross_payout: bcs.u64(),
+        event_ts: bcs.u64()
+    } });
+export const ParlayClaimed = new MoveStruct({ name: `${$moduleName}::ParlayClaimed`, fields: {
+        market_registry_id: bcs.Address,
+        parlay_id: bcs.u64(),
+        account_id: bcs.Address,
+        position_id: bcs.u64(),
+        gross_payout: bcs.u64(),
+        cash_paid: bcs.u64(),
+        voucher_returned: bcs.u64(),
+        event_ts: bcs.u64()
     } });
