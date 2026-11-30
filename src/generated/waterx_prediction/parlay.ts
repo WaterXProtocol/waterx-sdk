@@ -16,7 +16,6 @@ export const ParlayKey = new MoveStruct({ name: `${$moduleName}::ParlayKey`, fie
         parlay_id: bcs.u64()
     } });
 export const CloseRequest = new MoveStruct({ name: `${$moduleName}::CloseRequest`, fields: {
-        min_proceeds: bcs.u64(),
         expires_at_ms: bcs.u64(),
         self_cancel_after_ms: bcs.u64()
     } });

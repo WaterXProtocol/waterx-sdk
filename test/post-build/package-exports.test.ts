@@ -114,6 +114,28 @@ describe.each(["ESM", "CJS"] as const)("Voucher package consumers (%s)", (format
   });
 });
 
+describe.each(["ESM", "CJS"] as const)("Parlay package consumers (%s)", (format) => {
+  it("exposes the new parent-ID ABI on the emitted Predict facade", async () => {
+    const root = (
+      format === "ESM" ? await importExport(".") : require("@waterx/sdk")
+    ) as typeof import("../../src/sdk.ts");
+    const client = new root.prediction.PredictClient("TESTNET", voucherConfig());
+    const facade = root.WaterXClient.fromClients({} as never, client).predict;
+    const parentId = "9007199254740993";
+    const simulate = vi.spyOn(client, "simulate").mockResolvedValueOnce({
+      commandResults: [
+        { returnValues: [{ bcs: bcs.option(bcs.u64()).serialize(parentId).toBytes() }] },
+      ],
+    } as Awaited<ReturnType<typeof client.simulate>>);
+
+    expect(root.prediction.getParentSystemBetId).toBeTypeOf("function");
+    expect(await facade.getParentSystemBetId({ ticketId: "9007199254740994" })).toBe(parentId);
+    expect(listMoveCalls(simulate.mock.calls[0]![0])).toEqual([
+      expect.objectContaining({ module: "view", function: "parent_system_bet_id" }),
+    ]);
+  });
+});
+
 describe("package.json prediction subpath exports (post-build, ESM)", () => {
   it("@waterx/sdk/prediction/user resolves to user/index.js", async () => {
     const mod = (await importExport("./prediction/user")) as { placeOrder: unknown };

@@ -3,6 +3,10 @@ import { Transaction, type TransactionArgument } from "@mysten/sui/transactions"
 
 import { newLeg, Parlay as ParlayBcs } from "../generated/waterx_prediction/parlay.ts";
 import { SystemBet as SystemBetBcs } from "../generated/waterx_prediction/system_bet.ts";
+import {
+  newParlayCloseAmount,
+  newParlayFill,
+} from "../generated/waterx_prediction/waterx_prediction.ts";
 import { mapMarketView, MarketViewBcs } from "./bcs.ts";
 import type { PredictClient } from "./client.ts";
 import { extractReturnBytes, type ViewBaseParams } from "./fetch.ts";
@@ -36,18 +40,16 @@ export interface ParlayLegInput {
 }
 interface TicketInput extends Base {
   accountId: IdArgument;
-  legs: readonly ParlayLegInput[];
   expiresAtMs: Raw;
   useVoucher: boolean;
 }
 export interface PlaceParlayParams extends TicketInput {
+  legs: readonly ParlayLegInput[];
   stake: Raw;
-  indicativeGrossPayout: Raw;
 }
 export interface PlaceSystemBetParams extends TicketInput {
-  groups: readonly (readonly number[])[];
+  groups: readonly (readonly ParlayLegInput[])[];
   stakePerGroup: Raw;
-  indicativeGrossPayouts: readonly Raw[];
 }
 
 export type SystemBetPreset = "3x4" | "4x11" | "4x5";
@@ -82,14 +84,22 @@ function call(
     arguments: args,
   });
 }
-function legVector(client: PredictClient, tx: Transaction, p: TicketInput) {
-  if (p.legs.length < 2 || p.legs.length > 8) throw new Error("A ticket requires 2–8 legs");
-  const keys = p.legs.map((leg) => Array.from(normalizeMarketId(leg.marketId)).join(","));
+function validateLegs(legs: readonly ParlayLegInput[]) {
+  if (legs.length < 2 || legs.length > 8) throw new Error("A ticket requires 2–8 legs");
+  const keys = legs.map((leg) => Array.from(normalizeMarketId(leg.marketId)).join(","));
   if (keys.some((key) => !key) || new Set(keys).size !== keys.length)
     throw new Error("Legs must use distinct non-empty markets");
-  const pkg = resolvePackageId(client, p.packageId);
+  return keys;
+}
+function legVector(
+  client: PredictClient,
+  tx: Transaction,
+  pkg: string,
+  legs: readonly ParlayLegInput[],
+) {
   return tx.makeMoveVec({
-    elements: p.legs.map((leg) => {
+    type: `${pkg}::parlay::ParlayLeg`,
+    elements: legs.map((leg) => {
       const [value] = newLeg({
         package: pkg,
         arguments: [marketIdArg(tx, leg.marketId), selectionArg(client, tx, leg.selection, pkg)],
@@ -108,26 +118,24 @@ function userArgs(client: PredictClient, tx: Transaction, p: Base) {
 }
 function positive(value: Raw) {
   const number = toBigInt(value);
-  if (number === 0n) throw new Error("Stake and indicative payouts must be positive");
+  if (number === 0n) throw new Error("Stake must be positive");
   return number;
 }
 const u64s = bcs.vector(bcs.u64());
-const u64Groups = bcs.vector(u64s);
-const priceGroups = bcs.vector(bcs.vector(bcs.u128()));
+const legPrices = bcs.vector(bcs.u128());
 export function placeParlay(
   client: PredictClient,
   tx: Transaction,
   p: PlaceParlayParams,
 ): Transaction {
-  const stake = positive(p.stake),
-    payout = positive(p.indicativeGrossPayout);
-  const legs = legVector(client, tx, p);
+  const stake = positive(p.stake);
+  validateLegs(p.legs);
+  const legs = legVector(client, tx, resolvePackageId(client, p.packageId), p.legs);
   call(client, tx, p, "waterx_prediction::place_parlay", [
     ...userArgs(client, tx, p),
     idArg(tx, p.accountId),
     legs,
     tx.pure.u64(stake),
-    tx.pure.u64(payout),
     tx.pure.u64(toBigInt(p.expiresAtMs)),
     tx.pure.bool(p.useVoucher),
     clockArg(tx),
@@ -140,31 +148,28 @@ export function placeSystemBet(
   tx: Transaction,
   p: PlaceSystemBetParams,
 ): Transaction {
-  if (!p.groups.length || p.groups.length !== p.indicativeGrossPayouts.length)
-    throw new Error("System bet groups and payouts must align");
+  if (!p.groups.length) throw new Error("A system bet requires at least one group");
   const groupKeys = new Set<string>();
   for (const group of p.groups) {
-    const key = [...group].sort((a, b) => a - b).join(",");
-    if (
-      group.length < 2 ||
-      group.length > 8 ||
-      new Set(group).size !== group.length ||
-      group.some((i) => !Number.isSafeInteger(i) || i < 0 || i >= p.legs.length) ||
-      groupKeys.has(key)
-    )
-      throw new Error("Invalid or duplicated system bet group");
+    const markets = validateLegs(group);
+    const key = markets
+      .map((market, i) => `${market}:${group[i]!.selection}`)
+      .sort()
+      .join("|");
+    if (groupKeys.has(key)) throw new Error("Duplicated system bet group");
     groupKeys.add(key);
   }
   const stake = positive(p.stakePerGroup);
-  toBigInt(stake * BigInt(p.groups.length));
-  const legs = legVector(client, tx, p);
-  call(client, tx, p, "system_bet::place_system_bet", [
+  const pkg = resolvePackageId(client, p.packageId);
+  const groups = tx.makeMoveVec({
+    type: `vector<${pkg}::parlay::ParlayLeg>`,
+    elements: p.groups.map((legs) => legVector(client, tx, pkg, legs)),
+  });
+  call(client, tx, p, "waterx_prediction::place_system_bet", [
     ...userArgs(client, tx, p),
     idArg(tx, p.accountId),
-    legs,
-    tx.pure(u64Groups.serialize(p.groups.map((group) => group.map(BigInt)))),
+    groups,
     tx.pure.u64(stake),
-    tx.pure(u64s.serialize(p.indicativeGrossPayouts.map(positive))),
     tx.pure.u64(toBigInt(p.expiresAtMs)),
     tx.pure.bool(p.useVoucher),
     clockArg(tx),
@@ -182,40 +187,26 @@ export type ParlayUserAction =
         | "cancelSystemBet"
         | "cancelSystemBetClose";
     }
-  | { action: "requestParlayClose"; minProceeds: Raw; expiresAtMs: Raw }
-  | {
-      action: "requestSystemBetClose";
-      groupIds: readonly Raw[];
-      minProceeds: readonly Raw[];
-      expiresAtMs: Raw;
-    };
+  | { action: "requestParlayClose" | "requestSystemBetClose"; expiresAtMs: Raw };
 const userTarget = {
   cancelParlay: "waterx_prediction::cancel_parlay",
   requestParlayClose: "waterx_prediction::request_parlay_close",
   cancelParlayClose: "waterx_prediction::cancel_parlay_close",
   claimParlay: "waterx_prediction::claim_parlay",
   refundParlay: "waterx_prediction::refund_parlay",
-  cancelSystemBet: "system_bet::cancel_system_bet",
-  requestSystemBetClose: "system_bet::request_system_bet_close",
-  cancelSystemBetClose: "system_bet::cancel_system_bet_close",
+  cancelSystemBet: "waterx_prediction::cancel_system_bet",
+  requestSystemBetClose: "waterx_prediction::request_system_bet_close",
+  cancelSystemBetClose: "waterx_prediction::cancel_system_bet_close",
 } as const;
 export function buildParlayActionTx(
   client: PredictClient,
   p: Base & ParlayUserAction & { ticketId: Raw; tx?: Transaction },
 ): Transaction {
   const tx = p.tx ?? new Transaction();
-  const extras: TransactionArgument[] = [];
-  if (p.action === "requestParlayClose")
-    extras.push(tx.pure.u64(toBigInt(p.minProceeds)), tx.pure.u64(toBigInt(p.expiresAtMs)));
-  if (p.action === "requestSystemBetClose") {
-    if (!p.groupIds.length || p.groupIds.length !== p.minProceeds.length)
-      throw new Error("System bet close groups and proceeds must align");
-    extras.push(
-      tx.pure(u64s.serialize(p.groupIds.map(toBigInt))),
-      tx.pure(u64s.serialize(p.minProceeds.map(toBigInt))),
-      tx.pure.u64(toBigInt(p.expiresAtMs)),
-    );
-  }
+  const extras =
+    p.action === "requestParlayClose" || p.action === "requestSystemBetClose"
+      ? [tx.pure.u64(toBigInt(p.expiresAtMs))]
+      : [];
   call(client, tx, p, userTarget[p.action], [
     ...userArgs(client, tx, p),
     tx.pure.u64(toBigInt(p.ticketId)),
@@ -225,21 +216,23 @@ export function buildParlayActionTx(
   return tx;
 }
 
+export interface ParlayFillInput {
+  parlayId: Raw;
+  grossPayout: Raw;
+  legPrices: readonly (bigint | string)[];
+}
+
+export interface ParlayCloseAmountInput {
+  parlayId: Raw;
+  amount: Raw;
+}
+
 export type ParlayKeeperAction =
-  | {
-      action: "fillParlay";
-      grossPayout: Raw;
-      filledCost: Raw;
-      legPrices: readonly (bigint | string)[];
-    }
-  | {
-      action: "fillSystemBet";
-      grossPayouts: readonly Raw[];
-      legPrices: readonly (readonly (bigint | string)[])[];
-    }
+  | ({ action: "fillParlay" } & Omit<ParlayFillInput, "parlayId">)
+  | { action: "fillSystemBet"; fills: readonly ParlayFillInput[] }
   | { action: "resolveParlay" }
   | { action: "confirmParlayClose"; proceeds: Raw }
-  | { action: "confirmSystemBetClose"; groupIds: readonly Raw[]; proceeds: readonly Raw[] }
+  | { action: "confirmSystemBetClose"; proceeds: readonly ParlayCloseAmountInput[] }
   | { action: "forceClaimParlay" | "forceRefundParlay" };
 export function buildParlayKeeperTx(
   client: PredictClient,
@@ -251,33 +244,43 @@ export function buildParlayKeeperTx(
     createAccountRequest(client, tx, p),
     tx.object(resolveMarketRegistry(client, p.marketRegistry)),
   ];
-  const id = tx.pure.u64(toBigInt(p.ticketId));
+  const id = () => tx.pure.u64(toBigInt(p.ticketId));
+  const pkg = resolvePackageId(client, p.packageId);
+  const fillArg = (fill: ParlayFillInput) =>
+    newParlayFill({
+      package: pkg,
+      arguments: [
+        toBigInt(fill.parlayId),
+        toBigInt(fill.grossPayout),
+        tx.pure(legPrices.serialize([...fill.legPrices])),
+      ],
+    })(tx);
   const account = () => tx.object(resolveAccountRegistry(client, p.accountRegistry));
   const clock = clockArg(tx);
   switch (p.action) {
     case "fillParlay":
       call(client, tx, p, "waterx_prediction::fill_parlay", [
         ...shared,
-        id,
-        tx.pure.u64(toBigInt(p.grossPayout)),
-        tx.pure.u64(toBigInt(p.filledCost)),
-        tx.pure(bcs.vector(bcs.u128()).serialize([...p.legPrices])),
+        fillArg({ parlayId: p.ticketId, grossPayout: p.grossPayout, legPrices: p.legPrices }),
         clock,
       ]);
       break;
     case "fillSystemBet":
-      call(client, tx, p, "system_bet::fill_system_bet", [
+      assertDistinctParlayIds(p.fills);
+      call(client, tx, p, "waterx_prediction::fill_system_bet", [
         ...shared,
-        id,
-        tx.pure(u64s.serialize(p.grossPayouts.map(toBigInt))),
-        tx.pure(priceGroups.serialize(p.legPrices.map((prices) => [...prices]))),
+        id(),
+        tx.makeMoveVec({
+          type: `${pkg}::waterx_prediction::ParlayFill`,
+          elements: p.fills.map(fillArg),
+        }),
         clock,
       ]);
       break;
     case "resolveParlay":
       call(client, tx, p, "waterx_prediction::resolve_parlay", [
         ...shared,
-        id,
+        id(),
         tx.pure(optionU64.serialize(null)),
         clock,
       ]);
@@ -286,18 +289,26 @@ export function buildParlayKeeperTx(
       call(client, tx, p, "waterx_prediction::confirm_parlay_close", [
         ...shared,
         account(),
-        id,
+        id(),
         tx.pure.u64(toBigInt(p.proceeds)),
         clock,
       ]);
       break;
     case "confirmSystemBetClose":
-      call(client, tx, p, "system_bet::confirm_system_bet_close", [
+      assertDistinctParlayIds(p.proceeds);
+      call(client, tx, p, "waterx_prediction::confirm_system_bet_close", [
         ...shared,
         account(),
-        id,
-        tx.pure(u64s.serialize(p.groupIds.map(toBigInt))),
-        tx.pure(u64s.serialize(p.proceeds.map(toBigInt))),
+        id(),
+        tx.makeMoveVec({
+          type: `${pkg}::waterx_prediction::ParlayCloseAmount`,
+          elements: p.proceeds.map(({ parlayId, amount }) =>
+            newParlayCloseAmount({
+              package: pkg,
+              arguments: [toBigInt(parlayId), toBigInt(amount)],
+            })(tx),
+          ),
+        }),
         clock,
       ]);
       break;
@@ -310,11 +321,16 @@ export function buildParlayKeeperTx(
         p.action === "forceClaimParlay"
           ? "waterx_prediction::force_claim_parlay"
           : "waterx_prediction::force_refund_parlay",
-        [...shared, account(), id, clock],
+        [...shared, account(), id(), clock],
       );
       break;
   }
   return tx;
+}
+
+function assertDistinctParlayIds(rows: readonly { parlayId: Raw }[]) {
+  if (!rows.length || new Set(rows.map(({ parlayId }) => toBigInt(parlayId))).size !== rows.length)
+    throw new Error("System bet records must contain distinct parlay IDs");
 }
 
 // Keep chain snapshots lossless. The generated v9 codecs preserve raw u64 strings.
@@ -361,7 +377,7 @@ export interface ParlaySnapshot {
   status: { $kind: ParlayStatus };
   executed_gross_payout: string | null;
   position_id: string | null;
-  close: { min_proceeds: string; expires_at_ms: string; self_cancel_after_ms: string } | null;
+  close: { expires_at_ms: string; self_cancel_after_ms: string } | null;
   resolution: { outcome: { $kind: "No" | "Yes" | "Invalid" }; gross_payout: string } | null;
 }
 
@@ -382,7 +398,7 @@ export async function getAccountParlays(
   const tx = new Transaction();
   const registry = tx.object(resolveMarketRegistry(client, p.marketRegistry));
   for (const id of page.ids) {
-    call(client, tx, p, "system_bet::parent_system_bet_id", [registry, tx.pure.u64(toBigInt(id))]);
+    call(client, tx, p, "view::parent_system_bet_id", [registry, tx.pure.u64(toBigInt(id))]);
   }
   const result = await client.simulate(tx);
   const standalone = snapshots.filter(
@@ -416,8 +432,8 @@ export async function getParlays(
   client: PredictClient,
   p: ViewBaseParams & { ticketIds: readonly Raw[] },
 ): Promise<(ParlaySnapshot | null)[]> {
-  if (p.ticketIds.length === 0 || p.ticketIds.length > 11) {
-    throw new Error("Read one to eleven parlay tickets at once");
+  if (p.ticketIds.length === 0) {
+    throw new Error("Read at least one parlay ticket");
   }
   const tx = new Transaction();
   const registry = tx.object(resolveMarketRegistry(client, p.marketRegistry));
@@ -431,17 +447,34 @@ export async function getParlays(
   );
 }
 
+async function readTicketView(client: PredictClient, p: TicketLookup, name: string) {
+  const tx = new Transaction();
+  call(client, tx, p, `view::${name}`, [
+    tx.object(resolveMarketRegistry(client, p.marketRegistry)),
+    tx.pure.u64(toBigInt(p.ticketId)),
+  ]);
+  return extractReturnBytes(await client.simulate(tx));
+}
+
 export async function getSystemBet(
   client: PredictClient,
   p: TicketLookup,
 ): Promise<SystemBetSnapshot | null> {
-  const tx = new Transaction();
-  call(client, tx, p, "system_bet::system_bet", [
-    tx.object(resolveMarketRegistry(client, p.marketRegistry)),
-    tx.pure.u64(toBigInt(p.ticketId)),
-  ]);
-  const result = await client.simulate(tx);
-  return bcs.option(SystemBetBcs).parse(extractReturnBytes(result));
+  return bcs.option(SystemBetBcs).parse(await readTicketView(client, p, "system_bet"));
+}
+
+export async function getParentSystemBetId(
+  client: PredictClient,
+  p: TicketLookup,
+): Promise<string | null> {
+  return optionU64.parse(await readTicketView(client, p, "parent_system_bet_id"));
+}
+
+export async function getSellableSystemBetGroupIds(
+  client: PredictClient,
+  p: TicketLookup,
+): Promise<string[]> {
+  return u64s.parse(await readTicketView(client, p, "sellable_group_ids"));
 }
 
 /** Outcome per leg, in request order. Only query markets registered by a confirmed fill. */

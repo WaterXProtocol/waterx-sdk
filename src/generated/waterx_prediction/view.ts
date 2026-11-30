@@ -222,6 +222,93 @@ export function accountSystemBets(options: AccountSystemBetsOptions) {
         typeArguments: options.typeArguments
     });
 }
+export interface SystemBetArguments {
+    registry: RawTransactionArgument<string>;
+    systemBetId: RawTransactionArgument<number | bigint>;
+}
+export interface SystemBetOptions {
+    package?: string;
+    arguments: SystemBetArguments | [
+        registry: RawTransactionArgument<string>,
+        systemBetId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+export function systemBet(options: SystemBetOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        'u64'
+    ] satisfies (string | null)[];
+    const parameterNames = ["registry", "systemBetId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'view',
+        function: 'system_bet',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface ParentSystemBetIdArguments {
+    registry: RawTransactionArgument<string>;
+    parlayId: RawTransactionArgument<number | bigint>;
+}
+export interface ParentSystemBetIdOptions {
+    package?: string;
+    arguments: ParentSystemBetIdArguments | [
+        registry: RawTransactionArgument<string>,
+        parlayId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+export function parentSystemBetId(options: ParentSystemBetIdOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        'u64'
+    ] satisfies (string | null)[];
+    const parameterNames = ["registry", "parlayId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'view',
+        function: 'parent_system_bet_id',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface SellableGroupIdsArguments {
+    registry: RawTransactionArgument<string>;
+    systemBetId: RawTransactionArgument<number | bigint>;
+}
+export interface SellableGroupIdsOptions {
+    package?: string;
+    arguments: SellableGroupIdsArguments | [
+        registry: RawTransactionArgument<string>,
+        systemBetId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+export function sellableGroupIds(options: SellableGroupIdsOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        'u64'
+    ] satisfies (string | null)[];
+    const parameterNames = ["registry", "systemBetId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'view',
+        function: 'sellable_group_ids',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
 export interface RegistryArguments {
     marketRegistry: RawTransactionArgument<string>;
 }

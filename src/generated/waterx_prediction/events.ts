@@ -371,7 +371,6 @@ export const ParlayPlaced: MoveStruct<any, any> = new MoveStruct({ name: `${$mod
         account_id: bcs.Address,
         legs: bcs.vector(parlay.ParlayLeg),
         stake: bcs.u64(),
-        indicative_gross_payout: bcs.u64(),
         expires_at_ms: bcs.u64(),
         use_voucher: bcs.bool(),
         event_ts: bcs.u64()
@@ -395,7 +394,6 @@ export const ParlayCloseRequested = new MoveStruct({ name: `${$moduleName}::Parl
         market_registry_id: bcs.Address,
         parlay_id: bcs.u64(),
         account_id: bcs.Address,
-        min_proceeds: bcs.u64(),
         expires_at_ms: bcs.u64(),
         event_ts: bcs.u64()
     } });

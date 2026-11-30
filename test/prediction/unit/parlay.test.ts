@@ -2,14 +2,22 @@ import { bcs } from "@mysten/sui/bcs";
 import { Transaction } from "@mysten/sui/transactions";
 import { fromBase64 } from "@mysten/sui/utils";
 import {
+  buildParlayActionTx,
   buildParlayKeeperTx,
   getAccountParlays,
+  getParlays,
   placeParlay,
   placeSystemBet,
   systemBetGroups,
 } from "~predict/parlay.ts";
 import { describe, expect, it, vi } from "vitest";
 
+import {
+  ParlayCloseRequested,
+  ParlayPlaced,
+} from "../../../src/generated/waterx_prediction/events.ts";
+import { CloseRequest } from "../../../src/generated/waterx_prediction/parlay.ts";
+import { SystemBetFilled } from "../../../src/generated/waterx_prediction/system_bet.ts";
 import { Client } from "../../../src/sdk.ts";
 import { createMockPredictClient } from "../helpers/mock-client.ts";
 import { assertLastMoveCall, listMoveCalls } from "../helpers/ptb.ts";
@@ -23,9 +31,9 @@ const legs = [
 ] as const;
 const common = { accountId, expiresAtMs: "1900000000000", useVoucher: false };
 
-const pureArgument = (tx: Transaction, index: number) => {
+const pureArgument = (tx: Transaction, index: number, commandIndex = -1) => {
   const { commands, inputs } = tx.getData();
-  const moveCall = commands.at(-1)?.MoveCall;
+  const moveCall = commands.at(commandIndex)?.MoveCall;
   const arg = moveCall?.arguments[index];
   if (arg?.$kind !== "Input") throw new Error("Expected a pure input");
   const bytes = inputs[arg.Input]?.Pure?.bytes;
@@ -33,14 +41,21 @@ const pureArgument = (tx: Transaction, index: number) => {
   return fromBase64(bytes);
 };
 
+const moveCallArity = (tx: Transaction) => tx.getData().commands.at(-1)?.MoveCall?.arguments.length;
+
+const callIndices = (tx: Transaction, name: string) =>
+  tx
+    .getData()
+    .commands.flatMap((command, index) => (command.MoveCall?.function === name ? [index] : []));
+
+// Sui Move ABI at WaterXProtocol/waterx-contract@36989e3bd8fed6985daba33f45d2c8a90d586a4e.
 describe("Predict v9 parlay PTBs", () => {
-  it("uses the scoped v9 placement and preserves large u64 payouts", () => {
+  it("places a parlay with a typed leg vector and no price indication", () => {
     const client = createMockPredictClient();
     const tx = placeParlay(client, new Transaction(), {
       ...common,
       legs: legs.slice(0, 2),
       stake: "1000000",
-      indicativeGrossPayout: "9007199254740993",
     });
     expect(listMoveCalls(tx).filter((command) => command.function === "new_leg")).toHaveLength(2);
     assertLastMoveCall(tx, {
@@ -48,9 +63,13 @@ describe("Predict v9 parlay PTBs", () => {
       module: "waterx_prediction",
       function: "place_parlay",
     });
+    expect(moveCallArity(tx)).toBe(10);
+    expect(tx.getData().commands.find((cmd) => cmd.MakeMoveVec)?.MakeMoveVec?.type).toBe(
+      `${client.packageId()}::parlay::ParlayLeg`,
+    );
     expect(bcs.u64().parse(pureArgument(tx, 6))).toBe("1000000");
-    expect(bcs.u64().parse(pureArgument(tx, 7))).toBe("9007199254740993");
-    expect(bcs.bool().parse(pureArgument(tx, 9))).toBe(false);
+    expect(bcs.u64().parse(pureArgument(tx, 7))).toBe(common.expiresAtMs);
+    expect(bcs.bool().parse(pureArgument(tx, 8))).toBe(false);
   });
 
   it("rejects aliases of the same market before building a ticket", () => {
@@ -60,7 +79,6 @@ describe("Predict v9 parlay PTBs", () => {
         ...common,
         legs: [legs[0], { marketId: "home", selection: "NO" }],
         stake: 1n,
-        indicativeGrossPayout: 2n,
       }),
     ).toThrow(/distinct/);
   });
@@ -79,19 +97,125 @@ describe("Predict v9 parlay PTBs", () => {
     ]);
     const tx = unified.predict.placeSystemBet(new Transaction(), {
       ...common,
-      legs,
-      groups,
+      groups: groups.map((group) => group.map((index) => legs[index]!)),
       stakePerGroup: "1000000",
-      indicativeGrossPayouts: groups.map((_, i) => String(2_000_000 + i)),
     });
-    assertLastMoveCall(tx, { module: "system_bet", function: "place_system_bet" });
-    expect(bcs.vector(bcs.vector(bcs.u64())).parse(pureArgument(tx, 6))).toEqual(
-      groups.map((group) => group.map(String)),
-    );
-    expect(bcs.vector(bcs.u64()).parse(pureArgument(tx, 8)).at(-1)).toBe("2000010");
+    assertLastMoveCall(tx, { module: "waterx_prediction", function: "place_system_bet" });
+    expect(moveCallArity(tx)).toBe(10);
+    expect(bcs.u64().parse(pureArgument(tx, 6))).toBe("1000000");
+    expect(bcs.u64().parse(pureArgument(tx, 7))).toBe(common.expiresAtMs);
+    const vecType = `${client.packageId()}::parlay::ParlayLeg`;
+    const vectors = tx
+      .getData()
+      .commands.flatMap((cmd) => (cmd.MakeMoveVec ? [cmd.MakeMoveVec] : []));
+    expect(vectors.map(({ type, elements }) => [type, elements.length])).toEqual([
+      ...groups.map((group) => [vecType, group.length]),
+      [`vector<${vecType}>`, groups.length],
+    ]);
+    expect(
+      callIndices(tx, "new_leg").map((i) =>
+        Buffer.from(bcs.vector(bcs.u8()).parse(pureArgument(tx, 0, i))).toString(),
+      ),
+    ).toEqual(groups.flat().map((index) => ["home", "total", "away", "spread"][index]));
     expect(listMoveCalls(tx).filter((command) => command.function === "place_parlay")).toHaveLength(
       0,
     );
+  });
+
+  it("rejects duplicate concrete groups with a different leg order", () => {
+    expect(() =>
+      placeSystemBet(createMockPredictClient(), new Transaction(), {
+        ...common,
+        groups: [
+          [legs[0], legs[1]],
+          [legs[1], { marketId: "home", selection: "YES" }],
+        ],
+        stakePerGroup: 1n,
+      }),
+    ).toThrow(/Duplicated system bet group/);
+  });
+
+  it("encodes standalone and grouped fills as ID-keyed structs with u128 leg prices", () => {
+    const client = createMockPredictClient();
+    const grossPayout = "9007199254740993";
+    const price = (1n << 100n).toString();
+    const fills = [
+      { parlayId: "42", grossPayout, legPrices: ["4", price] },
+      { parlayId: "41", grossPayout: "12", legPrices: ["1", "2"] },
+    ] as const;
+    const standalone = buildParlayKeeperTx(client, {
+      action: "fillParlay",
+      ticketId: "42",
+      grossPayout,
+      legPrices: fills[0].legPrices,
+    });
+    assertLastMoveCall(standalone, { module: "waterx_prediction", function: "fill_parlay" });
+    expect(moveCallArity(standalone)).toBe(5);
+    const grouped = buildParlayKeeperTx(client, { action: "fillSystemBet", ticketId: "40", fills });
+    assertLastMoveCall(grouped, { module: "waterx_prediction", function: "fill_system_bet" });
+    expect(moveCallArity(grouped)).toBe(6);
+    expect(bcs.u64().parse(pureArgument(grouped, 3))).toBe("40");
+    expect(grouped.getData().commands.at(-2)?.MakeMoveVec).toMatchObject({
+      type: `${client.packageId()}::waterx_prediction::ParlayFill`,
+      elements: expect.arrayContaining([expect.objectContaining({ $kind: "Result" })]),
+    });
+    const decodeFills = (tx: Transaction) =>
+      callIndices(tx, "new_parlay_fill").map((i) => ({
+        parlayId: bcs.u64().parse(pureArgument(tx, 0, i)),
+        grossPayout: bcs.u64().parse(pureArgument(tx, 1, i)),
+        legPrices: bcs.vector(bcs.u128()).parse(pureArgument(tx, 2, i)),
+      }));
+    expect(decodeFills(standalone)).toEqual([fills[0]]);
+    expect(decodeFills(grouped)).toEqual(fills);
+  });
+
+  it("builds user cashout without a floor and keeper cashout amounts keyed by child ID", () => {
+    const client = createMockPredictClient();
+    const ticketId = "40";
+    for (const [action, target] of [
+      ["requestParlayClose", "request_parlay_close"],
+      ["requestSystemBetClose", "request_system_bet_close"],
+    ] as const) {
+      const tx = buildParlayActionTx(client, { action, ticketId, expiresAtMs: common.expiresAtMs });
+      assertLastMoveCall(tx, { module: "waterx_prediction", function: target });
+      expect(moveCallArity(tx)).toBe(7);
+      expect(bcs.u64().parse(pureArgument(tx, 4))).toBe(ticketId);
+      expect(bcs.u64().parse(pureArgument(tx, 5))).toBe(common.expiresAtMs);
+    }
+    for (const [action, target] of [
+      ["cancelSystemBet", "cancel_system_bet"],
+      ["cancelSystemBetClose", "cancel_system_bet_close"],
+    ] as const) {
+      const tx = buildParlayActionTx(client, { action, ticketId });
+      assertLastMoveCall(tx, { module: "waterx_prediction", function: target });
+      expect(moveCallArity(tx)).toBe(6);
+      expect(bcs.u64().parse(pureArgument(tx, 4))).toBe(ticketId);
+    }
+
+    const proceeds = [
+      { parlayId: "42", amount: "9007199254740993" },
+      { parlayId: "41", amount: "27" },
+    ];
+    const tx = buildParlayKeeperTx(client, { action: "confirmSystemBetClose", ticketId, proceeds });
+    assertLastMoveCall(tx, { module: "waterx_prediction", function: "confirm_system_bet_close" });
+    expect(moveCallArity(tx)).toBe(7);
+    expect(bcs.u64().parse(pureArgument(tx, 4))).toBe(ticketId);
+    expect(tx.getData().commands.at(-2)?.MakeMoveVec?.type).toBe(
+      `${client.packageId()}::waterx_prediction::ParlayCloseAmount`,
+    );
+    expect(
+      callIndices(tx, "new_parlay_close_amount").map((i) => ({
+        parlayId: bcs.u64().parse(pureArgument(tx, 0, i)),
+        amount: bcs.u64().parse(pureArgument(tx, 1, i)),
+      })),
+    ).toEqual(proceeds);
+    expect(() =>
+      buildParlayKeeperTx(client, {
+        action: "confirmSystemBetClose",
+        ticketId,
+        proceeds: [proceeds[0]!, { parlayId: 42n, amount: 0n }],
+      }),
+    ).toThrow(/distinct parlay IDs/);
   });
 
   it("does not send an off-chain settlement payout override", () => {
@@ -101,6 +225,65 @@ describe("Predict v9 parlay PTBs", () => {
     });
     assertLastMoveCall(tx, { module: "waterx_prediction", function: "resolve_parlay" });
     expect(bcs.option(bcs.u64()).parse(pureArgument(tx, 4))).toBeNull();
+  });
+});
+
+it("decodes independently serialized v9 event and close layouts", () => {
+  const registry = "0x" + "cd".repeat(32);
+  const registryBcs = bcs.Address.serialize(registry).toBytes();
+  const accountBcs = bcs.Address.serialize(accountId).toBytes();
+  const u64 = (value: string) => bcs.u64().serialize(value).toBytes();
+  const id = "9007199254740993";
+  const expiry = "1900000000000";
+  const timestamp = "1899000000000";
+  const amount = (1n << 100n).toString();
+  expect(
+    ParlayPlaced.parse(
+      Buffer.concat([
+        registryBcs,
+        u64(id),
+        accountBcs,
+        Uint8Array.of(0),
+        u64("10"),
+        u64(expiry),
+        Uint8Array.of(1),
+        u64(timestamp),
+      ]),
+    ),
+  ).toEqual({
+    market_registry_id: registry,
+    parlay_id: id,
+    account_id: accountId,
+    legs: [],
+    stake: "10",
+    expires_at_ms: expiry,
+    use_voucher: true,
+    event_ts: timestamp,
+  });
+  expect(
+    ParlayCloseRequested.parse(
+      Buffer.concat([registryBcs, u64(id), accountBcs, u64(expiry), u64(timestamp)]),
+    ),
+  ).toEqual({
+    market_registry_id: registry,
+    parlay_id: id,
+    account_id: accountId,
+    expires_at_ms: expiry,
+    event_ts: timestamp,
+  });
+  expect(CloseRequest.parse(Buffer.concat([u64(expiry), u64(timestamp)]))).toEqual({
+    expires_at_ms: expiry,
+    self_cancel_after_ms: timestamp,
+  });
+  expect(
+    SystemBetFilled.parse(
+      Buffer.concat([registryBcs, u64(id), bcs.u128().serialize(amount).toBytes(), u64(timestamp)]),
+    ),
+  ).toEqual({
+    registry_id: registry,
+    system_bet_id: id,
+    gross_payout: amount,
+    timestamp_ms: timestamp,
   });
 });
 
@@ -141,10 +324,56 @@ it("paginates exact ticket IDs and can exclude system-bet children", async () =>
     executed_gross_payout: null,
   });
   expect(listMoveCalls(simulate.mock.calls[0]![0])[0]?.function).toBe("account_parlays");
-  expect(listMoveCalls(simulate.mock.calls[1]![0]).map(({ function: name }) => name)).toEqual([
+  expect(listMoveCalls(simulate.mock.calls[1]![0])).toEqual(
+    Array(2).fill(expect.objectContaining({ module: "view", function: "parent_system_bet_id" })),
+  );
+});
+
+it("reads the moved system-bet views through the unified facade with exact IDs", async () => {
+  const client = createMockPredictClient();
+  const unified = Client.fromClients({} as never, client);
+  const ticketId = "9007199254740993";
+  const systemBetId = "9007199254740991";
+  const ids = [ticketId, "9007199254740992"];
+  const optionU64 = bcs.option(bcs.u64());
+  const simulate = vi.spyOn(client, "simulate");
+  const returnNext = (bytes: Uint8Array) =>
+    simulate.mockResolvedValueOnce({
+      commandResults: [{ returnValues: [{ bcs: bytes }] }],
+    } as never);
+  returnNext(optionU64.serialize(systemBetId).toBytes());
+  returnNext(optionU64.serialize(null).toBytes());
+  returnNext(bcs.vector(bcs.u64()).serialize(ids).toBytes());
+  returnNext(Uint8Array.of(0)); // Option<SystemBet>::None.
+
+  expect(await unified.predict.getParentSystemBetId({ ticketId })).toBe(systemBetId);
+  expect(await unified.predict.getParentSystemBetId({ ticketId: "99" })).toBeNull();
+  expect(await unified.predict.getSellableSystemBetGroupIds({ ticketId: systemBetId })).toEqual(
+    ids,
+  );
+  expect(await unified.predict.getSystemBet({ ticketId: systemBetId })).toBeNull();
+  const targets = [
     "parent_system_bet_id",
     "parent_system_bet_id",
-  ]);
+    "sellable_group_ids",
+    "system_bet",
+  ];
+  for (const [index, [tx]] of simulate.mock.calls.entries()) {
+    assertLastMoveCall(tx, { module: "view", function: targets[index] });
+    expect(bcs.u64().parse(pureArgument(tx, 1))).toBe(
+      [ticketId, "99", systemBetId, systemBetId][index],
+    );
+  }
+});
+
+it("can read children beyond the largest named system-bet preset", async () => {
+  const client = createMockPredictClient();
+  const ticketIds = Array.from({ length: 12 }, (_, index) => String(index + 1));
+  const simulate = vi.spyOn(client, "simulate").mockResolvedValueOnce({
+    commandResults: ticketIds.map(() => ({ returnValues: [{ bcs: Uint8Array.of(0) }] })),
+  } as never);
+  expect(await getParlays(client, { ticketIds })).toEqual(ticketIds.map(() => null));
+  expect(listMoveCalls(simulate.mock.calls[0]![0])).toHaveLength(ticketIds.length);
 });
 
 // Move's BCS layout for vec<Parlay>, with empty optional fields and pending status tags.
