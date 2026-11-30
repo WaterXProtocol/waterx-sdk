@@ -89,6 +89,10 @@ export const AccountDataView = new MoveStruct({ name: `${$moduleName}::AccountDa
         position_front: bcs.option(bcs.u64()),
         position_back: bcs.option(bcs.u64())
     } });
+export const ParlayPoolView = new MoveStruct({ name: `${$moduleName}::ParlayPoolView`, fields: {
+        pending_cash_escrow: bcs.u128(),
+        cash_liability: bcs.u128()
+    } });
 export interface VoucherAccountArguments {
     marketRegistry: RawTransactionArgument<string>;
     accountId: RawTransactionArgument<string>;
@@ -305,6 +309,33 @@ export function sellableGroupIds(options: SellableGroupIdsOptions) {
         package: packageAddress,
         module: 'view',
         function: 'sellable_group_ids',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface ParlayPoolArguments {
+    marketRegistry: RawTransactionArgument<string>;
+}
+export interface ParlayPoolOptions {
+    package?: string;
+    arguments: ParlayPoolArguments | [
+        marketRegistry: RawTransactionArgument<string>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** Cash totals for tracked Parlay tickets, including SystemBet children. */
+export function parlayPool(options: ParlayPoolOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null
+    ] satisfies (string | null)[];
+    const parameterNames = ["marketRegistry"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'view',
+        function: 'parlay_pool',
         arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
         typeArguments: options.typeArguments
     });

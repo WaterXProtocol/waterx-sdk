@@ -18,7 +18,7 @@ from the version number alone.
 
 ### Added
 
-- Build and read Predict v9 parlay and system-bet tickets with [contract #176 at `36989e3`](https://github.com/WaterXProtocol/waterx-contract/tree/36989e3bd8fed6985daba33f45d2c8a90d586a4e/waterx_prediction). System-bet placement takes complete leg groups, keeper fill and cashout amounts are keyed by child parlay ID, and user close requests contain only an expiry. The SDK also exposes parent-ID and sellable-group views. ([#108](https://github.com/WaterXProtocol/waterx-sdk/pull/108))
+- Build and read Predict v9 parlay and system-bet tickets with [contract #176 at `2632761`](https://github.com/WaterXProtocol/waterx-contract/tree/2632761da58a688b5e2a2a5c27c9977578a8b678/waterx_prediction). System-bet placement takes complete leg groups, keeper fill and cashout amounts are keyed by child parlay ID, and user close requests contain only an expiry. The SDK exposes parent-ID and sellable-group views as well as the registry's tracked parlay cash escrow and cash payout liability through `predictionViewCalls.parlayPool`. ([#108](https://github.com/WaterXProtocol/waterx-sdk/pull/108))
 
 ## [7.0.0] - 2026-11-16
 

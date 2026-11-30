@@ -1,7 +1,7 @@
 /**************************************************************
  * THIS FILE IS GENERATED AND SHOULD NOT BE MANUALLY MODIFIED *
  **************************************************************/
-import { MoveStruct, MoveEnum, normalizeMoveArguments, type RawTransactionArgument } from '../utils/index.ts';
+import { MoveStruct, MoveTuple, MoveEnum, normalizeMoveArguments, type RawTransactionArgument } from '../utils/index.ts';
 import { bcs } from '@mysten/sui/bcs';
 import { type Transaction, type TransactionArgument } from '@mysten/sui/transactions';
 import * as position from './position.ts';
@@ -14,6 +14,16 @@ export const ParlayLeg = new MoveStruct({ name: `${$moduleName}::ParlayLeg`, fie
     } });
 export const ParlayKey = new MoveStruct({ name: `${$moduleName}::ParlayKey`, fields: {
         parlay_id: bcs.u64()
+    } });
+export const PoolKey = new MoveTuple({ name: `${$moduleName}::PoolKey`, fields: [bcs.bool()] });
+export const PoolAccounting = new MoveStruct({ name: `${$moduleName}::PoolAccounting`, fields: {
+        first_tracked_parlay_id: bcs.u64(),
+        pending_cash_escrow: bcs.u128(),
+        cash_liability: bcs.u128()
+    } });
+export const PoolAmounts = new MoveStruct({ name: `${$moduleName}::PoolAmounts`, fields: {
+        escrow: bcs.u64(),
+        liability: bcs.u64()
     } });
 export const CloseRequest = new MoveStruct({ name: `${$moduleName}::CloseRequest`, fields: {
         expires_at_ms: bcs.u64(),

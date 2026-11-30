@@ -18,6 +18,7 @@ import {
 } from "../../../src/generated/waterx_prediction/events.ts";
 import { CloseRequest } from "../../../src/generated/waterx_prediction/parlay.ts";
 import { SystemBetFilled } from "../../../src/generated/waterx_prediction/system_bet.ts";
+import { predictionViewCalls } from "../../../src/prediction/index.ts";
 import { Client } from "../../../src/sdk.ts";
 import { createMockPredictClient } from "../helpers/mock-client.ts";
 import { assertLastMoveCall, listMoveCalls } from "../helpers/ptb.ts";
@@ -48,7 +49,7 @@ const callIndices = (tx: Transaction, name: string) =>
     .getData()
     .commands.flatMap((command, index) => (command.MoveCall?.function === name ? [index] : []));
 
-// Sui Move ABI at WaterXProtocol/waterx-contract@36989e3bd8fed6985daba33f45d2c8a90d586a4e.
+// Sui Move ABI at WaterXProtocol/waterx-contract@2632761da58a688b5e2a2a5c27c9977578a8b678.
 describe("Predict v9 parlay PTBs", () => {
   it("places a parlay with a typed leg vector and no price indication", () => {
     const client = createMockPredictClient();
@@ -284,6 +285,32 @@ it("decodes independently serialized v9 event and close layouts", () => {
     system_bet_id: id,
     gross_payout: amount,
     timestamp_ms: timestamp,
+  });
+});
+
+it("builds the shared parlay pool view call and decodes both u128 cash totals", () => {
+  const client = createMockPredictClient();
+  const tx = new Transaction();
+  tx.add(
+    predictionViewCalls.parlayPool({
+      package: client.packageId(),
+      arguments: { marketRegistry: client.marketRegistry() },
+      typeArguments: [client.settlementCoinType()],
+    }),
+  );
+  assertLastMoveCall(tx, { package: client.packageId(), module: "view", function: "parlay_pool" });
+  expect(moveCallArity(tx)).toBe(1);
+  expect(tx.getData().commands[0]?.MoveCall?.typeArguments).toEqual([client.settlementCoinType()]);
+
+  const escrow = (1n << 100n).toString();
+  const liability = ((1n << 127n) + 1n).toString();
+  const bytes = Buffer.concat([
+    bcs.u128().serialize(escrow).toBytes(),
+    bcs.u128().serialize(liability).toBytes(),
+  ]);
+  expect(predictionViewCalls.ParlayPoolView.parse(bytes)).toEqual({
+    pending_cash_escrow: escrow,
+    cash_liability: liability,
   });
 });
 
