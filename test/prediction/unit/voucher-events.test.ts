@@ -1,4 +1,4 @@
-/** Independent byte fixtures for contract #171's event layout; never serialize with the decoder under test. */
+/** Independent and on-chain byte fixtures for Voucher events. */
 import { describe, expect, it } from "vitest";
 
 import { predictionEventTypes as events } from "../../../src/prediction/index.ts";
@@ -160,5 +160,57 @@ describe("Voucher event ABI bytes (#171)", () => {
       settlement_coin_type: { name: coin },
     });
     expect(decoded.outcome.$kind).toBe(outcome);
+  });
+});
+
+describe("VoucherParlayPositionSettled Testnet receipts (#176)", () => {
+  // BCS from event indices 81, 87 and 117 of tx 4NYx5caGmDKtb6CkyjtEDNu9iEvboRA26zzrU2fBwez9.
+  const fixtures = [
+    {
+      outcome: "No",
+      parlayId: "3051",
+      positionId: "1951",
+      gross: "0",
+      cash: "0",
+      returned: "0",
+      bcs: "ZXHGcTHqZFvT/XR8K0w4fyOsgNgzF/gvSVyr/q3FEuDrCwAAAAAAAFswUHJMmoQwqcXSfBlU2mQPgchRyMhDh5jEeEM3YeUsnwcAAAAAAAAAIt8NAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQsW83ogEAAEo2MzIxYjcxMjY4NWQ0YzQ5MjFjMTVmZjQ3OTBkN2E5YTJiMmI3ZDNiNDRmOGIxOWEyMzA0ZTYwY2EzYWQyNmM3Ojp1c2Q6OlVTRA==",
+    },
+    {
+      outcome: "Yes",
+      parlayId: "3053",
+      positionId: "1953",
+      gross: "1363635",
+      cash: "454545",
+      returned: "0",
+      bcs: "ZXHGcTHqZFvT/XR8K0w4fyOsgNgzF/gvSVyr/q3FEuDtCwAAAAAAAFswUHJMmoQwqcXSfBlU2mQPgchRyMhDh5jEeEM3YeUsoQcAAAAAAAABIt8NAAAAAACzzhQAAAAAAJHvBgAAAAAAAAAAAAAAAAAQsW83ogEAAEo2MzIxYjcxMjY4NWQ0YzQ5MjFjMTVmZjQ3OTBkN2E5YTJiMmI3ZDNiNDRmOGIxOWEyMzA0ZTYwY2EzYWQyNmM3Ojp1c2Q6OlVTRA==",
+    },
+    {
+      outcome: "Invalid",
+      parlayId: "3061",
+      positionId: "1961",
+      gross: "909090",
+      cash: "0",
+      returned: "909090",
+      bcs: "ZXHGcTHqZFvT/XR8K0w4fyOsgNgzF/gvSVyr/q3FEuD1CwAAAAAAAFswUHJMmoQwqcXSfBlU2mQPgchRyMhDh5jEeEM3YeUsqQcAAAAAAAACIt8NAAAAAAAi3w0AAAAAAAAAAAAAAAAAIt8NAAAAAAAQsW83ogEAAEo2MzIxYjcxMjY4NWQ0YzQ5MjFjMTVmZjQ3OTBkN2E5YTJiMmI3ZDNiNDRmOGIxOWEyMzA0ZTYwY2EzYWQyNmM3Ojp1c2Q6OlVTRA==",
+    },
+  ];
+
+  it.each(fixtures)("decodes $outcome settlement", (fixture) => {
+    const event = events.VoucherParlayPositionSettled.parse(Buffer.from(fixture.bcs, "base64"));
+    expect(event).toMatchObject({
+      market_registry_id: "0x6571c67131ea645bd3fd747c2b4c387f23ac80d83317f82f495cabfeadc512e0",
+      account_id: "0x5b3050724c9a8430a9c5d27c1954da640f81c851c8c8438798c478433761e52c",
+      parlay_id: fixture.parlayId,
+      position_id: fixture.positionId,
+      stake: "909090",
+      gross_payout: fixture.gross,
+      cash_paid: fixture.cash,
+      voucher_returned: fixture.returned,
+      event_ts: "1796226396432",
+      settlement_coin_type: {
+        name: "6321b712685d4c4921c15ff4790d7a9a2b2b7d3b44f8b19a2304e60ca3ad26c7::usd::USD",
+      },
+    });
+    expect(event.outcome.$kind).toBe(fixture.outcome);
   });
 });

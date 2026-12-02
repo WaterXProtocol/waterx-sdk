@@ -427,3 +427,16 @@ export const ParlayClaimed = new MoveStruct({ name: `${$moduleName}::ParlayClaim
         voucher_returned: bcs.u64(),
         event_ts: bcs.u64()
     } });
+export const VoucherParlayPositionSettled = new MoveStruct({ name: `${$moduleName}::VoucherParlayPositionSettled`, fields: {
+        market_registry_id: bcs.Address,
+        parlay_id: bcs.u64(),
+        account_id: bcs.Address,
+        position_id: bcs.u64(),
+        outcome: outcome.Outcome,
+        stake: bcs.u64(),
+        gross_payout: bcs.u64(),
+        cash_paid: bcs.u64(),
+        voucher_returned: bcs.u64(),
+        event_ts: bcs.u64(),
+        settlement_coin_type: type_name.TypeName
+    } });

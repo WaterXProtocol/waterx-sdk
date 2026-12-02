@@ -233,7 +233,9 @@ export type ParlayKeeperAction =
   | { action: "resolveParlay" }
   | { action: "confirmParlayClose"; proceeds: Raw }
   | { action: "confirmSystemBetClose"; proceeds: readonly ParlayCloseAmountInput[] }
-  | { action: "forceClaimParlay" | "forceRefundParlay" };
+  | { action: "forceClaimParlay" | "forceRefundParlay" | "rejectSystemBetGroup" };
+
+/** Build a keeper PTB. For rejectSystemBetGroup, ticketId is the child parlay ID. */
 export function buildParlayKeeperTx(
   client: PredictClient,
   p: Base & ParlayKeeperAction & { ticketId: Raw; tx?: Transaction },
@@ -314,16 +316,15 @@ export function buildParlayKeeperTx(
       break;
     case "forceClaimParlay":
     case "forceRefundParlay":
-      call(
-        client,
-        tx,
-        p,
-        p.action === "forceClaimParlay"
-          ? "waterx_prediction::force_claim_parlay"
-          : "waterx_prediction::force_refund_parlay",
-        [...shared, account(), id(), clock],
-      );
+    case "rejectSystemBetGroup": {
+      const target = {
+        forceClaimParlay: "waterx_prediction::force_claim_parlay",
+        forceRefundParlay: "waterx_prediction::force_refund_parlay",
+        rejectSystemBetGroup: "waterx_prediction::reject_system_bet_group",
+      }[p.action];
+      call(client, tx, p, target, [...shared, account(), id(), clock]);
       break;
+    }
   }
   return tx;
 }

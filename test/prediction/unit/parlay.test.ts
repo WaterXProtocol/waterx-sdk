@@ -49,7 +49,7 @@ const callIndices = (tx: Transaction, name: string) =>
     .getData()
     .commands.flatMap((command, index) => (command.MoveCall?.function === name ? [index] : []));
 
-// Sui Move ABI at WaterXProtocol/waterx-contract@2632761da58a688b5e2a2a5c27c9977578a8b678.
+// Sui Move ABI at WaterXProtocol/waterx-contract@94bc8afea224376919bee50477c8c1fa10e65a77.
 describe("Predict v9 parlay PTBs", () => {
   it("places a parlay with a typed leg vector and no price indication", () => {
     const client = createMockPredictClient();
@@ -226,6 +226,28 @@ describe("Predict v9 parlay PTBs", () => {
     });
     assertLastMoveCall(tx, { module: "waterx_prediction", function: "resolve_parlay" });
     expect(bcs.option(bcs.u64()).parse(pureArgument(tx, 4))).toBeNull();
+  });
+
+  it("builds keeper rejection for one child group with an exact u64 ID", () => {
+    const client = createMockPredictClient();
+    const unified = Client.fromClients({} as never, client);
+    const ticketId = "9007199254740993";
+    const tx = unified.predict.buildParlayKeeperTx({ action: "rejectSystemBetGroup", ticketId });
+    assertLastMoveCall(tx, {
+      package: client.packageId(),
+      module: "waterx_prediction",
+      function: "reject_system_bet_group",
+    });
+    expect(moveCallArity(tx)).toBe(6);
+    expect(bcs.u64().parse(pureArgument(tx, 4))).toBe(ticketId);
+    expect(tx.getData().commands.at(-1)?.MoveCall?.typeArguments).toEqual([
+      client.settlementCoinType(),
+    ]);
+    expect(listMoveCalls(tx).at(-2)).toMatchObject({
+      package: client.bucketFrameworkPackageId(),
+      module: "account",
+      function: "request",
+    });
   });
 });
 

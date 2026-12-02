@@ -557,6 +557,49 @@ export function cancelSystemBet(options: CancelSystemBetOptions) {
         typeArguments: options.typeArguments
     });
 }
+export interface RejectSystemBetGroupArguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    registry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    parlayId: RawTransactionArgument<number | bigint>;
+}
+export interface RejectSystemBetGroupOptions {
+    package?: string;
+    arguments: RejectSystemBetGroupArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        registry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        parlayId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/**
+ * Reject one unfilled child so an oversized SystemBet can be refunded in batches.
+ * Once any child is cancelled, the atomic fill of the parent cannot succeed.
+ */
+export function rejectSystemBetGroup(options: RejectSystemBetGroupOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "registry", "wxaRegistry", "parlayId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'reject_system_bet_group',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
 export interface NewParlayCloseAmountArguments {
     parlayId: RawTransactionArgument<number | bigint>;
     amount: RawTransactionArgument<number | bigint>;
