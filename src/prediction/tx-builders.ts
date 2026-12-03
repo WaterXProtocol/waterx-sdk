@@ -14,6 +14,12 @@ import type { AccountClientLike } from "../account/client.ts";
 import { appendConsolidateForSpend } from "../account/funding/consolidate.ts";
 import type { PredictClient } from "./client.ts";
 import {
+  placeParlay,
+  placeSystemBet,
+  type PlaceParlayParams,
+  type PlaceSystemBetParams,
+} from "./parlay.ts";
+import {
   batchClaim,
   placeOrder,
   type BatchClaimParams,
@@ -126,4 +132,27 @@ export async function buildBatchClaimTx(
   );
   batchClaim(predictClient, tx, stripBatchClaimParams(params));
   return tx;
+}
+/** Cash tickets reuse the configured settlement credit sweep; voucher tickets never sweep cash. */
+export type BuildPredictParlayTxParams = PredictCommonBuildOpts &
+  ((PlaceParlayParams & { kind: "parlay" }) | (PlaceSystemBetParams & { kind: "systemBet" }));
+
+export async function buildPredictParlayTx(
+  accountClient: AccountClientLike,
+  predictClient: PredictClient,
+  params: BuildPredictParlayTxParams,
+): Promise<Transaction> {
+  const tx = newTx(params);
+  if (!params.useVoucher) {
+    await maybeConsolidate(
+      accountClient,
+      tx,
+      params.accountId,
+      params,
+      resolveSettlementCoinType(predictClient, params.settlementCoinType),
+    );
+  }
+  return params.kind === "parlay"
+    ? placeParlay(predictClient, tx, params)
+    : placeSystemBet(predictClient, tx, params);
 }

@@ -64,13 +64,16 @@ import {
 } from "./prediction/client.ts";
 import * as predFetch from "./prediction/fetch.ts";
 import * as predGift from "./prediction/gift.ts";
+import * as predParlay from "./prediction/parlay.ts";
 import * as predOps from "./prediction/prediction.ts";
 import {
   buildPlaceVoucherOrderTx,
   buildBatchClaimTx as buildPredictBatchClaimTx,
+  buildPredictParlayTx,
   buildPlaceOrderTx as buildPredictPlaceOrderTx,
   type BuildBatchClaimTxParams,
   type BuildPlaceOrderTxParams,
+  type BuildPredictParlayTxParams,
 } from "./prediction/tx-builders.ts";
 import * as predVoucher from "./prediction/voucher.ts";
 
@@ -149,10 +152,12 @@ const perpOps = {
   ...perpTx,
   ...perpFetch,
 };
+const { systemBetGroups, ...parlayOps } = predParlay;
 const predictOps = {
   ...predAccountSpecific,
   ...predAdmin,
   ...predOps,
+  ...parlayOps,
   ...predFetch,
   ...predGift,
   ...predVoucher,
@@ -164,7 +169,9 @@ export type AccountModule = ClientBound<typeof accountOps, PerpClient>;
 /** Perp namespace exposed as `client.perp` — builder/view methods, client pre-bound. */
 export type PerpModule = ClientBound<typeof perpOps, PerpClient>;
 /** Prediction namespace exposed as `client.predict` — builder/view methods, client pre-bound. */
-export type PredictModule = ClientBound<typeof predictOps, PredictClient>;
+export type PredictModule = ClientBound<typeof predictOps, PredictClient> & {
+  systemBetGroups: typeof systemBetGroups;
+};
 
 /** Per-line network/config override. Falls back to the shared top-level options. */
 type PerpLineOptions = Partial<PerpCreateOptions> & { network?: Network };
@@ -236,8 +243,13 @@ export class WaterXClient {
   }
 
   /**
-   * Async prediction builder: optional consolidate + `batchClaim`.
+   * Build a standalone parlay or an atomic system bet.
    */
+  buildPredictParlayTx(params: BuildPredictParlayTxParams): Promise<Transaction> {
+    return buildPredictParlayTx(this.perp, this.predict, params);
+  }
+
+  /** Async prediction builder: optional consolidate + batchClaim. */
   buildPredictBatchClaimTx(params: BuildBatchClaimTxParams): Promise<Transaction> {
     return buildPredictBatchClaimTx(this.perp, this.predict, params);
   }
@@ -250,10 +262,9 @@ export class WaterXClient {
     // signing/config methods work.
     this.perp = Object.assign(perpClient, bindClient(perpClient, perpOps)) as PerpClient &
       PerpModule;
-    this.predict = Object.assign(
-      predictClient,
-      bindClient(predictClient, predictOps),
-    ) as PredictClient & PredictModule;
+    this.predict = Object.assign(predictClient, bindClient(predictClient, predictOps), {
+      systemBetGroups,
+    }) as PredictClient & PredictModule;
     this.account = bindClient(perpClient, accountOps);
   }
 

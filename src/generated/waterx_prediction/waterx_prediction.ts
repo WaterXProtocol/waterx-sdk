@@ -77,6 +77,31 @@ export const PriceSettlement = new MoveStruct({ name: `${$moduleName}::PriceSett
 export const PriceSettlementKey = new MoveStruct({ name: `${$moduleName}::PriceSettlementKey`, fields: {
         market_id: bcs.vector(bcs.u8())
     } });
+export const ParlayIndex = new MoveStruct({ name: `${$moduleName}::ParlayIndex`, fields: {
+        dummy_field: bcs.bool()
+    } });
+export const SystemBetIndex = new MoveStruct({ name: `${$moduleName}::SystemBetIndex`, fields: {
+        dummy_field: bcs.bool()
+    } });
+export const AccountTicketCountKey = new MoveStruct({ name: `${$moduleName}::AccountTicketCountKey<phantom KIND>`, fields: {
+        account_id: bcs.Address
+    } });
+export const AccountTicketKey = new MoveStruct({ name: `${$moduleName}::AccountTicketKey<phantom KIND>`, fields: {
+        account_id: bcs.Address,
+        offset: bcs.u64()
+    } });
+export const SystemBetParentKey = new MoveStruct({ name: `${$moduleName}::SystemBetParentKey`, fields: {
+        parlay_id: bcs.u64()
+    } });
+export const ParlayFill = new MoveStruct({ name: `${$moduleName}::ParlayFill`, fields: {
+        parlay_id: bcs.u64(),
+        gross_payout: bcs.u64(),
+        leg_prices: bcs.vector(bcs.u128())
+    } });
+export const ParlayCloseAmount = new MoveStruct({ name: `${$moduleName}::ParlayCloseAmount`, fields: {
+        parlay_id: bcs.u64(),
+        amount: bcs.u64()
+    } });
 export interface CreateMarketRegistryArguments {
     _: RawTransactionArgument<string>;
 }
@@ -313,6 +338,448 @@ export function placeOrderWithVoucher(options: PlaceOrderWithVoucherOptions) {
         package: packageAddress,
         module: 'waterx_prediction',
         function: 'place_order_with_voucher',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface PlaceParlayArguments {
+    globalConfig: RawTransactionArgument<string>;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    accountId: RawTransactionArgument<string>;
+    legs: TransactionArgument;
+    stake: RawTransactionArgument<number | bigint>;
+    expiresAtMs: RawTransactionArgument<number | bigint>;
+    useVoucher: RawTransactionArgument<boolean>;
+}
+export interface PlaceParlayOptions {
+    package?: string;
+    arguments: PlaceParlayArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        accountId: RawTransactionArgument<string>,
+        legs: TransactionArgument,
+        stake: RawTransactionArgument<number | bigint>,
+        expiresAtMs: RawTransactionArgument<number | bigint>,
+        useVoucher: RawTransactionArgument<boolean>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** Place an independent combination ticket. Leg markets are references only. */
+export function placeParlay(options: PlaceParlayOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        '0x2::object::ID',
+        'vector<null>',
+        'u64',
+        'u64',
+        'bool',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "marketRegistry", "wxaRegistry", "senderRequest", "accountId", "legs", "stake", "expiresAtMs", "useVoucher"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'place_parlay',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface PlaceSystemBetArguments {
+    globalConfig: RawTransactionArgument<string>;
+    registry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    accountId: RawTransactionArgument<string>;
+    groups: TransactionArgument;
+    stakePerGroup: RawTransactionArgument<number | bigint>;
+    expiresAtMs: RawTransactionArgument<number | bigint>;
+    useVoucher: RawTransactionArgument<boolean>;
+}
+export interface PlaceSystemBetOptions {
+    package?: string;
+    arguments: PlaceSystemBetArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        registry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        accountId: RawTransactionArgument<string>,
+        groups: TransactionArgument,
+        stakePerGroup: RawTransactionArgument<number | bigint>,
+        expiresAtMs: RawTransactionArgument<number | bigint>,
+        useVoucher: RawTransactionArgument<boolean>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/**
+ * Creates and funds all groups together, preserving the submitted group and leg
+ * order.
+ */
+export function placeSystemBet(options: PlaceSystemBetOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        '0x2::object::ID',
+        'vector<vector<null>>',
+        'u64',
+        'u64',
+        'bool',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "registry", "wxaRegistry", "senderRequest", "accountId", "groups", "stakePerGroup", "expiresAtMs", "useVoucher"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'place_system_bet',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface NewParlayFillArguments {
+    parlayId: RawTransactionArgument<number | bigint>;
+    grossPayout: RawTransactionArgument<number | bigint>;
+    legPrices: RawTransactionArgument<Array<number | bigint>>;
+}
+export interface NewParlayFillOptions {
+    package?: string;
+    arguments: NewParlayFillArguments | [
+        parlayId: RawTransactionArgument<number | bigint>,
+        grossPayout: RawTransactionArgument<number | bigint>,
+        legPrices: RawTransactionArgument<Array<number | bigint>>
+    ];
+}
+export function newParlayFill(options: NewParlayFillOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        'u64',
+        'u64',
+        'vector<u128>'
+    ] satisfies (string | null)[];
+    const parameterNames = ["parlayId", "grossPayout", "legPrices"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'new_parlay_fill',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+    });
+}
+export interface FillSystemBetArguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    registry: RawTransactionArgument<string>;
+    systemBetId: RawTransactionArgument<number | bigint>;
+    fills: TransactionArgument;
+}
+export interface FillSystemBetOptions {
+    package?: string;
+    arguments: FillSystemBetArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        registry: RawTransactionArgument<string>,
+        systemBetId: RawTransactionArgument<number | bigint>,
+        fills: TransactionArgument
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** Any invalid group fill aborts the entire transaction. Input order is irrelevant. */
+export function fillSystemBet(options: FillSystemBetOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        'u64',
+        'vector<null>',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "registry", "systemBetId", "fills"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'fill_system_bet',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface CancelSystemBetArguments {
+    globalConfig: RawTransactionArgument<string>;
+    registry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    systemBetId: RawTransactionArgument<number | bigint>;
+}
+export interface CancelSystemBetOptions {
+    package?: string;
+    arguments: CancelSystemBetArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        registry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        systemBetId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** Rejects all unfilled groups or allows the account to recover after expiry. */
+export function cancelSystemBet(options: CancelSystemBetOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "registry", "wxaRegistry", "senderRequest", "systemBetId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'cancel_system_bet',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface RejectSystemBetGroupArguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    registry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    parlayId: RawTransactionArgument<number | bigint>;
+}
+export interface RejectSystemBetGroupOptions {
+    package?: string;
+    arguments: RejectSystemBetGroupArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        registry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        parlayId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/**
+ * Reject one unfilled child so an oversized SystemBet can be refunded in batches.
+ * Once any child is cancelled, the atomic fill of the parent cannot succeed.
+ */
+export function rejectSystemBetGroup(options: RejectSystemBetGroupOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "registry", "wxaRegistry", "parlayId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'reject_system_bet_group',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface NewParlayCloseAmountArguments {
+    parlayId: RawTransactionArgument<number | bigint>;
+    amount: RawTransactionArgument<number | bigint>;
+}
+export interface NewParlayCloseAmountOptions {
+    package?: string;
+    arguments: NewParlayCloseAmountArguments | [
+        parlayId: RawTransactionArgument<number | bigint>,
+        amount: RawTransactionArgument<number | bigint>
+    ];
+}
+export function newParlayCloseAmount(options: NewParlayCloseAmountOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        'u64',
+        'u64'
+    ] satisfies (string | null)[];
+    const parameterNames = ["parlayId", "amount"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'new_parlay_close_amount',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+    });
+}
+export interface RequestSystemBetCloseArguments {
+    globalConfig: RawTransactionArgument<string>;
+    registry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    systemBetId: RawTransactionArgument<number | bigint>;
+    expiresAtMs: RawTransactionArgument<number | bigint>;
+}
+export interface RequestSystemBetCloseOptions {
+    package?: string;
+    arguments: RequestSystemBetCloseArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        registry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        systemBetId: RawTransactionArgument<number | bigint>,
+        expiresAtMs: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** Request cashout of all currently sellable groups without a price floor. */
+export function requestSystemBetClose(options: RequestSystemBetCloseOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "registry", "wxaRegistry", "senderRequest", "systemBetId", "expiresAtMs"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'request_system_bet_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface ConfirmSystemBetCloseArguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    registry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    systemBetId: RawTransactionArgument<number | bigint>;
+    proceeds: TransactionArgument;
+}
+export interface ConfirmSystemBetCloseOptions {
+    package?: string;
+    arguments: ConfirmSystemBetCloseArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        registry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        systemBetId: RawTransactionArgument<number | bigint>,
+        proceeds: TransactionArgument
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** If settlement removed a group from the quote, reject the whole fill. */
+export function confirmSystemBetClose(options: ConfirmSystemBetCloseOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        'vector<null>',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "registry", "wxaRegistry", "systemBetId", "proceeds"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'confirm_system_bet_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface CancelSystemBetCloseArguments {
+    globalConfig: RawTransactionArgument<string>;
+    registry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    systemBetId: RawTransactionArgument<number | bigint>;
+}
+export interface CancelSystemBetCloseOptions {
+    package?: string;
+    arguments: CancelSystemBetCloseArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        registry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        systemBetId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/**
+ * Releases still-pending child requests. A child that already resolved needs no
+ * release.
+ */
+export function cancelSystemBetClose(options: CancelSystemBetCloseOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "registry", "wxaRegistry", "senderRequest", "systemBetId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'cancel_system_bet_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface ParlayArguments {
+    marketRegistry: RawTransactionArgument<string>;
+    parlayId: RawTransactionArgument<number | bigint>;
+}
+export interface ParlayOptions {
+    package?: string;
+    arguments: ParlayArguments | [
+        marketRegistry: RawTransactionArgument<string>,
+        parlayId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** Returns the independent ticket, including after its cash flows are complete. */
+export function parlay(options: ParlayOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        'u64'
+    ] satisfies (string | null)[];
+    const parameterNames = ["marketRegistry", "parlayId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'parlay',
         arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
         typeArguments: options.typeArguments
     });
@@ -1339,6 +1806,412 @@ export function resolveMarket(options: ResolveMarketOptions) {
         package: packageAddress,
         module: 'waterx_prediction',
         function: 'resolve_market',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface FillParlayArguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    marketRegistry: RawTransactionArgument<string>;
+    fill: TransactionArgument;
+}
+export interface FillParlayOptions {
+    package?: string;
+    arguments: FillParlayArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        marketRegistry: RawTransactionArgument<string>,
+        fill: TransactionArgument
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/**
+ * Reports an exact-stake fill; leg prices follow the stored order and are
+ * 1e9-scaled.
+ */
+export function fillParlay(options: FillParlayOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "marketRegistry", "fill"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'fill_parlay',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface CancelParlayArguments {
+    globalConfig: RawTransactionArgument<string>;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    parlayId: RawTransactionArgument<number | bigint>;
+}
+export interface CancelParlayOptions {
+    package?: string;
+    arguments: CancelParlayArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        parlayId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/**
+ * Keeper can reject immediately. The owner or delegate can recover an expired
+ * stake.
+ */
+export function cancelParlay(options: CancelParlayOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "marketRegistry", "wxaRegistry", "senderRequest", "parlayId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'cancel_parlay',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface RequestParlayCloseArguments {
+    globalConfig: RawTransactionArgument<string>;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    parlayId: RawTransactionArgument<number | bigint>;
+    expiresAtMs: RawTransactionArgument<number | bigint>;
+}
+export interface RequestParlayCloseOptions {
+    package?: string;
+    arguments: RequestParlayCloseArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        parlayId: RawTransactionArgument<number | bigint>,
+        expiresAtMs: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+export function requestParlayClose(options: RequestParlayCloseOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "marketRegistry", "wxaRegistry", "senderRequest", "parlayId", "expiresAtMs"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'request_parlay_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface CancelParlayCloseArguments {
+    globalConfig: RawTransactionArgument<string>;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    parlayId: RawTransactionArgument<number | bigint>;
+}
+export interface CancelParlayCloseOptions {
+    package?: string;
+    arguments: CancelParlayCloseArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        parlayId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+export function cancelParlayClose(options: CancelParlayCloseOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "marketRegistry", "wxaRegistry", "senderRequest", "parlayId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'cancel_parlay_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface ConfirmParlayCloseArguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    parlayId: RawTransactionArgument<number | bigint>;
+    proceeds: RawTransactionArgument<number | bigint>;
+}
+export interface ConfirmParlayCloseOptions {
+    package?: string;
+    arguments: ConfirmParlayCloseArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        parlayId: RawTransactionArgument<number | bigint>,
+        proceeds: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+export function confirmParlayClose(options: ConfirmParlayCloseOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "marketRegistry", "wxaRegistry", "parlayId", "proceeds"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'confirm_parlay_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface ResolveParlayArguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    marketRegistry: RawTransactionArgument<string>;
+    parlayId: RawTransactionArgument<number | bigint>;
+    finalGrossPayout: RawTransactionArgument<number | bigint | null>;
+}
+export interface ResolveParlayOptions {
+    package?: string;
+    arguments: ResolveParlayArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        marketRegistry: RawTransactionArgument<string>,
+        parlayId: RawTransactionArgument<number | bigint>,
+        finalGrossPayout: RawTransactionArgument<number | bigint | null>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** Resolve from native market outcomes. V1 does not allow a payout override. */
+export function resolveParlay(options: ResolveParlayOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        'u64',
+        '0x1::option::Option<u64>',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "marketRegistry", "parlayId", "finalGrossPayout"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'resolve_parlay',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface ClaimParlayArguments {
+    globalConfig: RawTransactionArgument<string>;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    parlayId: RawTransactionArgument<number | bigint>;
+}
+export interface ClaimParlayOptions {
+    package?: string;
+    arguments: ClaimParlayArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        parlayId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** The account owner or a claim delegate can claim a resolved Parlay. */
+export function claimParlay(options: ClaimParlayOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "marketRegistry", "wxaRegistry", "senderRequest", "parlayId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'claim_parlay',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface ForceClaimParlayArguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    parlayId: RawTransactionArgument<number | bigint>;
+}
+export interface ForceClaimParlayOptions {
+    package?: string;
+    arguments: ForceClaimParlayArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        parlayId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** A keeper can claim a winning Parlay on behalf of its account owner. */
+export function forceClaimParlay(options: ForceClaimParlayOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "marketRegistry", "wxaRegistry", "parlayId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'force_claim_parlay',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface RefundParlayArguments {
+    globalConfig: RawTransactionArgument<string>;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    parlayId: RawTransactionArgument<number | bigint>;
+}
+export interface RefundParlayOptions {
+    package?: string;
+    arguments: RefundParlayArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        parlayId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** The account owner or claim delegate can refund a void Parlay. */
+export function refundParlay(options: RefundParlayOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "marketRegistry", "wxaRegistry", "senderRequest", "parlayId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'refund_parlay',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface ForceRefundParlayArguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    parlayId: RawTransactionArgument<number | bigint>;
+}
+export interface ForceRefundParlayOptions {
+    package?: string;
+    arguments: ForceRefundParlayArguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        parlayId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** A keeper can refund a void Parlay on behalf of its account owner. */
+export function forceRefundParlay(options: ForceRefundParlayOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "marketRegistry", "wxaRegistry", "parlayId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'force_refund_parlay',
         arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
         typeArguments: options.typeArguments
     });

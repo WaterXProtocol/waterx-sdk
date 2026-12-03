@@ -209,3 +209,5 @@ export * as predictionCalls from "../generated/waterx_prediction/waterx_predicti
 export * from "./voucher.ts";
 export * as predictionVoucherCalls from "../generated/waterx_prediction/voucher.ts";
 export * as predictionEventTypes from "../generated/waterx_prediction/events.ts";
+export * from "./parlay.ts";
+export { buildPredictParlayTx, type BuildPredictParlayTxParams } from "./tx-builders.ts";

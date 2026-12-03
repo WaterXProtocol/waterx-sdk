@@ -127,6 +127,12 @@ function rewritePortableTypes(source: string, filePath: string): string {
   if (normalizedPath.endsWith("/waterx_prediction/view.ts")) {
     return annotateMoveStructConst(source, "MarketView");
   }
+  if (normalizedPath.endsWith("/waterx_prediction/parlay.ts")) {
+    return annotateMoveStructConst(source, "Parlay");
+  }
+  if (normalizedPath.endsWith("/waterx_prediction/events.ts")) {
+    return annotateMoveStructConst(source, "ParlayPlaced");
+  }
 
   return source;
 }
