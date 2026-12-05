@@ -122,19 +122,14 @@ export type { PythLazerUpdatePayload } from "./rules/pyth-lazer-rule.ts";
 // legs stay internal to `aggregate.ts`). Both wire shapes are exported because a
 // BE prefetch cache holds whichever one its quote-center serves: per-symbol
 // Merkle leaves (default) or one indivisible batch envelope (fallback). The
-// WL-2345 seams: the raw fetchers (`fetchWaterxSignedUpdate` /
-// `fetchWaterxSignedLeaves`), the coverage-policy fetch
-// (`fetchWaterxUpdateData`), and the freshness contract
-// (`WATERX_MAX_PRICE_AGE_MS` / `isFreshWaterxEntry`).
+// Signed V2 leaf fetch, parse, and cache interfaces.
 export {
   WaterxRule,
-  parseSignedEnvelope,
+  assertWaterxRuleV2Config,
   parseSignedLeaves,
-  BATCH_PRICE_INTENT,
   MERKLE_ROOT_INTENT,
   WATERX_INFRA,
   waterxQuoteCenterEndpoint,
-  fetchWaterxSignedUpdate,
   fetchWaterxSignedLeaves,
   fetchWaterxUpdateData,
   pullWaterxQuotes,
@@ -143,13 +138,10 @@ export {
   // Rule-owned payload accessors (kind-check + unwrap in one place) — never
   // hand-cast the payload shape, and never assume which variant it is.
   waterxLeavesOf,
-  waterxEnvelopeOf,
 } from "./rules/waterx-rule.ts";
 export type {
   WaterxUpdatePayload,
   WaterxLeafPayload,
-  WaterxEnvelopePayload,
-  WaterxSignedEnvelope,
   WaterxSignedLeaf,
   WaterxBatchItem,
   LeafPull,

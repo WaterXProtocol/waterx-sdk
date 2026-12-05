@@ -6,7 +6,6 @@ import {
   isExhaustedQuoteCenterRoute,
   isInfrastructureTransientError,
   isOracleTransientFailureMessage,
-  isTransientRpcErrorMessage,
 } from "../helpers/e2e/transient-rpc.ts";
 
 describe("e2e persistent preflight flags", () => {
@@ -40,8 +39,7 @@ describe("oracle skip predicates — a route outage is never an environment blip
   // broken. Both predicates used to swallow it, which is why the 2026-09-04
   // leaf-route rename shipped green for ~12 days (PR #94).
   const exhausted =
-    "WaterX quote-center fetch failed: 404 Not Found (fell back from " +
-    "GET /v1/sign/bbo/consensus → 404; GET /v1/quotes/leaves → 404)";
+    "WaterX quote-center V2 signed leaf route unavailable: GET /v1/sign/bbo/consensus → 404";
 
   it("an exhausted ladder is recognized as a route outage", () => {
     expect(isExhaustedQuoteCenterRoute(exhausted)).toBe(true);
@@ -80,22 +78,8 @@ describe("oracle skip predicates — a route outage is never an environment blip
     // refusing the outage achieves nothing on its own. This one needs an
     // explicit guard because the message contains the bare substring
     // "fetch failed", which the generic RPC heuristic matches:
-    expect(isTransientRpcErrorMessage(exhausted)).toBe(true);
-    expect(isInfrastructureTransientError(new Error(exhausted))).toBe(false);
-  });
 
-  it("the over-the-cap batch error is an outage too, though it says no 'fetch failed'", () => {
-    // The marker is what identifies an exhausted ladder. A second copy of this
-    // predicate additionally required /quote-center.*fetch failed/ and so read
-    // this one as a blip.
-    const overCap =
-      "WaterX quote-center batch fetch needs 40 symbols but the enclave signs at most 32 " +
-      "per request, and a batch envelope cannot be split (one signature covers the whole " +
-      "batch). Request fewer tickers, or use a quote-center that serves the per-symbol " +
-      "leaf route, which IS chunked. (fell back from GET /v1/sign/bbo/consensus → 404)";
-    expect(isExhaustedQuoteCenterRoute(overCap)).toBe(true);
-    expect(isOracleTransientFailureMessage(overCap)).toBe(false);
-    expect(isInfrastructureTransientError(new Error(overCap))).toBe(false);
+    expect(isInfrastructureTransientError(new Error(exhausted))).toBe(false);
   });
 
   it("a leaf fetch that failed on a retryable status is still transient", () => {

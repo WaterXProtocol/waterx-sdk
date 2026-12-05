@@ -30,7 +30,11 @@ import type { FetchPolicy } from "./update-fetch.ts";
  * ms — the input to freshness policy (`isFreshWaterxEntry`, consumers'
  * max-age gates).
  */
-export type OraclePriceEntry = { price: number; publishTimeMs: number; conf: number };
+export type OraclePriceEntry<C extends number | null = number> = {
+  price: number;
+  publishTimeMs: number;
+  conf: C;
+};
 
 /**
  * Thrown by {@link readLazerPrices} on a Lazer `403` — the key's grant does
@@ -167,25 +171,8 @@ export async function readLazerPrices(opts: {
  * @deprecated for price READS — reads the `waterx_rule` LEG (signed BBO leaves)
  * only; use `readCanonicalPrices` / `openCanonicalStream` (see the module header).
  *
- * Read prices for `tickers` (the `"quote_center"` arm of
- * `resolveOracleReadPlan`) through {@link pullWaterxQuotes}, the rule-owned
- * route ladder the write path uses: per-symbol Merkle leaves by default, the
- * batch envelope only against a quote-center with no leaf route. Public read,
- * no auth, same retry/timeout policy as every oracle fetch.
- *
- * Going through the shared ladder is what keeps the read plane from drifting
- * off the write plane, and it is why reads do not pull a whole-registry
- * envelope: that is one signature over every symbol, so a plane polling a
- * handful of them would transfer and bigint-revive the lot on every tick.
- *
- * Decoding per item: `price = Number(price_n) / Number(price_scale)` and
- * `conf = Number(confidence_n) / Number(confidence_scale)`, each `0` when its
- * scale is `0` (a zero divisor is "no value", not `Infinity`);
- * `publishTimeMs = Number(price_timestamp_ms)`. Reads share the write path's
- * fetch — a mispointed endpoint fails the same intent/shape checks tx-builds
- * fail — but this NEVER hands its signed data to a tx-build: the on-chain
- * per-symbol replay guard (F-014) burns one submission per signed timestamp,
- * and reads must not race trades for it.
+ * Returns only the signed V2 price and observation time. V2 signs no confidence;
+ * conf is null, not zero. For canonical prices with confidence use readCanonicalPrices.
  */
 export async function readQuoteCenterPrices(opts: {
   endpoint: string;
@@ -198,8 +185,8 @@ export async function readQuoteCenterPrices(opts: {
    */
   tickers: string[];
   fetch?: FetchPolicy;
-}): Promise<Map<string, OraclePriceEntry>> {
-  const out = new Map<string, OraclePriceEntry>();
+}): Promise<Map<string, OraclePriceEntry<null>>> {
+  const out = new Map<string, OraclePriceEntry<null>>();
   if (opts.tickers.length === 0) return out;
 
   const { items } = await pullWaterxQuotes(opts.endpoint, opts.tickers, opts.fetch);
@@ -209,10 +196,7 @@ export async function readQuoteCenterPrices(opts: {
     if (!requested.has(item.symbol)) continue;
     out.set(item.symbol, {
       price: item.price_scale === 0n ? 0 : Number(item.price_n) / Number(item.price_scale),
-      conf:
-        item.confidence_scale === 0n
-          ? 0
-          : Number(item.confidence_n) / Number(item.confidence_scale),
+      conf: null,
       publishTimeMs: Number(item.price_timestamp_ms),
     });
   }

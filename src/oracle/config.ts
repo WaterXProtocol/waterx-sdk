@@ -86,9 +86,9 @@ export interface WaterxAccessConfig {
    *
    * A same-origin proxy must forward EVERY route the rule reads. Read the list
    * off the exported constants rather than a copy here that can go stale:
-   * `WATERX_LEAF_ROUTES` (the per-symbol leaf ladder, tried in order — the
+   * The V2 leaf route is `GET /v1/sign/bbo/consensus` (preserve the symbols query).
    * route it prefers first, then the same shape on a quote-center predating the
-   * rename) followed by `WATERX_ENVELOPE_ROUTE` (the batch envelope, last).
+
    *
    * Forwarding only some of them is not a soft failure: once every rung 404s
    * the rule throws and NO tx can be built. `?symbols=` must be preserved.
