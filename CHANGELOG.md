@@ -18,7 +18,7 @@ from the version number alone.
 
 ### Changed
 
-- **Breaking:** WaterX signed updates require the admin-signed V2 Merkle leaf and V2 deployment Config. The legacy enclave/batch readers and fallback routes were removed. Signed-leg reads report `conf: null`; canonical reads are unchanged.
+- **Breaking:** WaterX signed updates require the admin-signed V2 Merkle leaf and V2 deployment Config. The legacy enclave/batch readers and fallback routes were removed. Signed-leg reads report `conf: null`; canonical reads are unchanged. ([#109](https://github.com/WaterXProtocol/waterx-sdk/pull/109))
 
 ### Added
 

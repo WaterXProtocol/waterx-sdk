@@ -64,17 +64,7 @@ export function respondWith(route: MockRoute | undefined): Response {
   } as unknown as Response;
 }
 
-/**
- * Route-aware quote-center mock: each route the rule reads gets its own
- * response, and an unconfigured route 404s the way a quote-center that never
- * had it would. A single blanket mock cannot express the central case — the
- * rule walks a LADDER (current leaf route → legacy leaf route → envelope) and
- * only steps down on a 404 — so every fetch is routed by pathname.
- *
- * `legacyLeaves` is `/v1/quotes/leaves`, the pre-rename path serving the same
- * leaf shape. Leaving it unset models a CURRENT quote-center (which does not
- * have it); setting it models the version-skew deployment the ladder exists for.
- */
+/** Route-specific mock; legacy endpoints exist only to detect accidentally contacting them. */
 export function mockQuoteCenter(routes: {
   leaves?: MockRoute;
   legacyLeaves?: MockRoute;

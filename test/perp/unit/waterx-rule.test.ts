@@ -421,7 +421,7 @@ describe("WaterxRule — on-chain feed", () => {
     const leaf = { ...sampleLeaves()[0]!, proof: ["cd".repeat(31)] };
     expect(() =>
       aggregateTicker(new Transaction(), client, { ticker: "BTCUSD", waterxLeaf: leaf }),
-    ).toThrow(/malformed signed leaf/);
+    ).toThrow(/malformed.*signed leaf/i);
   });
 
   it("a one-leaf snapshot (empty proof) is still a valid submission", () => {

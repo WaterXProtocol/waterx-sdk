@@ -222,7 +222,8 @@ export async function fetchWaterxSignedLeaves(
   for (const pull of pulls) {
     if ("unknownSymbol" in pull) return pull;
     for (const leaf of pull.leaves) {
-      if (seen.has(leaf.item.symbol)) throw new Error(`Duplicate signed leaf for ${leaf.item.symbol}`);
+      if (seen.has(leaf.item.symbol))
+        throw new Error(`Duplicate signed leaf for ${leaf.item.symbol}`);
       seen.add(leaf.item.symbol);
       leaves.push(leaf);
     }

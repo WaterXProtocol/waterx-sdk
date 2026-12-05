@@ -106,7 +106,9 @@ function witnessName(raw: unknown, host: OracleHost): string {
     const [address, module, name, extra] = s.split("::");
     if (
       !original ||
-      module !== "waterx_rule" || name !== "WaterxRule" || extra !== undefined ||
+      module !== "waterx_rule" ||
+      name !== "WaterxRule" ||
+      extra !== undefined ||
       address?.toLowerCase().replace(/^0x/, "") !== original.toLowerCase().replace(/^0x/, "")
     )
       return "unconfigured:" + s;

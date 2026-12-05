@@ -107,11 +107,8 @@ export const MOCK_TESTNET_CONFIG_RAW = {
       "0x2cf6f6b047b4e0b97f33a77a75d6fa39175600894fe8615ef45caec2e59f023f",
     ),
     // Oracle rules — each `oracle_rules.<rule>.package` names its entry here.
-    waterx_rule_v2: {
-      published_at: "0xe1500e0c522eab37d2487e2d0babb08c48a425474455ba262f0caa339c503524",
-      original_id: "0xa74191aad31907bbbd870626dd251b797a12a3841b0fdaf2af1e1cb5952572fb",
-      version: 2,
-    },
+    // Synthetic V2 deployment, never the deployed enclave rule's package.
+    waterx_rule_v2: pkg(stub(0xe01)),
     pyth_lazer_rule: {
       ...pkg("0xc192ffd76818fd029ee4493748be7251e3fc51ce0f2803bede8f9970c40a8739"),
       upgrade_capability: "0xc45f8b3d0e91de6c52e734fd1e865a4198a856bcae340adf2775cd9ac967e43f",

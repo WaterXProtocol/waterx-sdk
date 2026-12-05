@@ -58,20 +58,7 @@ function isNetworkTypeError(err: TypeError): boolean {
  * is half of why the 2026-09-04 route rename shipped green (PR #94) — see
  * `isExhaustedQuoteCenterRoute` in `./simulate-assertions.ts` for the other half.
  */
-/**
- * A quote-center failure raised only after every rung of the leaf ladder was
- * tried — never an environment blip. A per-feed 404 ("Price ids not found": one
- * feed id absent from a gateway's registry) is a deployment mismatch worth
- * skipping past; an exhausted ladder means the SDK is asking for paths the
- * service does not serve, so every money-path build on that network is broken.
- *
- * THE single definition. It previously existed twice, here as a bare
- * `fell back from` substring and in `./simulate-assertions.ts` additionally
- * requiring /quote-center.*fetch failed/ — which disagreed on the over-the-cap
- * batch error, since that one carries the marker without those words. Keyed on
- * the V2 missing-route diagnostic so the coupling to the emitter breaks at
- * compile time rather than silently.
- */
+/** A missing V2 signed endpoint is not a per-feed outage or a retryable RPC blip. */
 export function isExhaustedQuoteCenterRoute(msg: string): boolean {
   return msg.includes("V2 signed leaf route unavailable");
 }
