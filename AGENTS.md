@@ -127,7 +127,7 @@ pnpm codegen         # scripts/codegen-summaries.ts → sui-ts-codegen → scrip
 ```
 
 `pnpm codegen` runs `sui move summary` per package in `scripts/codegen-summaries.ts` (under
-`../waterx-contract/<pkg>/`); the committed `waterx_rule` bindings mean the enclave rule needs no raw `tx.moveCall`. CI (`.github/workflows/ci.yml`, PRs to `main`) runs lint + `docs:check`,
+`../waterx-contract/<pkg>/`); the committed `waterx_rule_v2` bindings come from the V2 Move package and need no raw `tx.moveCall`. CI (`.github/workflows/ci.yml`, PRs to `main`) runs lint + `docs:check`,
 typecheck, build + post-build + `check:exports`, unit tests, testnet simulate e2e for both lines, a dry
 smoke chain, and the security scans. On-chain integration tests (`pnpm test:integration*`) need keys and a
 funded wallet and are local-only. The `agent-guards` job runs the two checks under `scripts/agent-hooks/`

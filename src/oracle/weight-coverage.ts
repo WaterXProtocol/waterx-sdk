@@ -96,9 +96,22 @@ export class OracleWeightUnreadableError extends Error {
 }
 
 /** `0x…::aggregator::WaterxRule` → `WaterxRule`; already-short names pass through. */
-function witnessName(raw: unknown): string {
+function witnessName(raw: unknown, host: OracleHost): string {
   const s = typeof raw === "string" ? raw : String((raw as { name?: unknown })?.name ?? raw);
-  return s.split("::").pop() ?? s;
+  const short = s.split("::").pop() ?? s;
+  // V1 and V2 both call their witness WaterxRule, but Move types are keyed by
+  // their defining package, not their suffix or the latest published revision.
+  if (short === "WaterxRule") {
+    const original = host.config.packages.waterx_rule_v2?.original_id;
+    const [address, module, name, extra] = s.split("::");
+    if (
+      !original ||
+      module !== "waterx_rule" || name !== "WaterxRule" || extra !== undefined ||
+      address?.toLowerCase().replace(/^0x/, "") !== original.toLowerCase().replace(/^0x/, "")
+    )
+      return "unconfigured:" + s;
+  }
+  return short;
 }
 
 /**
@@ -170,7 +183,7 @@ export async function readOracleWeightCoverage(
     if (!Array.isArray(entries)) {
       throw new OracleWeightUnreadableError(ticker, id, "no decodable `weights` table");
     }
-    const weighted = entries.map((e) => witnessName((e as { key?: unknown }).key));
+    const weighted = entries.map((e) => witnessName((e as { key?: unknown }).key, host));
     if (weighted.some((w) => w === "" || w === "undefined")) {
       throw new OracleWeightUnreadableError(ticker, id, "a weight entry has no rule type name");
     }

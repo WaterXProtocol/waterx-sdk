@@ -38,11 +38,8 @@ import { resolveOracleRule } from "./rule-registry.ts";
 import { feedConstantRule } from "./rules/constant-rule.ts";
 import { feedLazerRule } from "./rules/pyth-lazer-rule.ts";
 import {
-  feedWaterxRule,
   feedWaterxRuleWithProof,
-  waterxEnvelopeOf,
   waterxLeavesOf,
-  type WaterxSignedEnvelope,
   type WaterxSignedLeaf,
 } from "./rules/waterx-rule.ts";
 import { partitionServableTickers } from "./validate.ts";
@@ -98,9 +95,7 @@ async function resolveCachedUpdateData(
  *   `PythLazerRule.buildUpdateCalls`). If the ticker's aggregator does
  *   not (yet) weight `PythLazerRule`, the contribution is silently dropped
  *   on-chain — feeding ahead of the weight migration is harmless.
- * - **Waterx** — fed when `waterxLeaf` (default shape) or `waterxEnvelope`
- *   (fallback shape) is supplied; verify AND feed are bundled into the one
- *   collect call per collector.
+ * - **Waterx** — verifies and feeds one V2 signed leaf per collector.
  * - **Constant** — fed when the ticker is a constant ticker
  *   ({@link OracleHost.isConstantTicker}).
  *
@@ -116,8 +111,6 @@ export function aggregateTicker(
     lazerUpdate?: TransactionArgument;
     /** This ticker's signed Merkle leaf — the default waterx shape. */
     waterxLeaf?: WaterxSignedLeaf;
-    /** Batch envelope covering this ticker — the fallback waterx shape. */
-    waterxEnvelope?: WaterxSignedEnvelope;
   },
 ): void {
   const oraclePkg = host.config.packages.waterx_oracle.published_at;
@@ -133,25 +126,10 @@ export function aggregateTicker(
     fed = true;
   }
 
-  // One waterx leg at most, and the leaf shape wins: both entries record the
-  // same per-symbol signed-timestamp high-water mark and feed the same rule
-  // witness into this collector, so emitting both would make the second one
-  // abstain on its own predecessor's mark for no gain. `refreshOraclePrices`
-  // only ever supplies one; a caller that passes both gets the cheaper leg.
   if (args.waterxLeaf !== undefined) {
-    // waterx_rule::collect_single_with_proof re-derives the snapshot root from
-    // this leaf + its proof, verifies the enclave signature over that root, and
-    // feeds the price. If the ticker's aggregator does not (yet) weight
-    // `WaterxRule`, the contribution is silently dropped on-chain — feeding
-    // ahead of the weight migration is safe. See WaterxRule's module header for
-    // the abort-vs-abstain split.
+    if (args.waterxLeaf.item.symbol !== args.ticker)
+      throw new Error("WaterX leaf does not match collector ticker");
     feedWaterxRuleWithProof(tx, host, collector, args.waterxLeaf);
-    fed = true;
-  } else if (args.waterxEnvelope !== undefined) {
-    // Fallback shape: collect_batch_latest re-verifies the WHOLE batch
-    // signature (every item rebuilt in-PTB) and feeds this collector's symbol
-    // out of it. Only reached against a quote-center with no leaf route.
-    feedWaterxRule(tx, host, collector, args.waterxEnvelope);
     fed = true;
   }
 
@@ -452,13 +430,9 @@ export async function refreshOraclePrices(
   // leg needs per-ticker data from its update leg must decide its carry here
   // — falling through silently would starve its weighted tickers on-chain.
   const lazerUpdateByTicker = new Map<string, TransactionArgument>();
-  // Signed waterx data per served ticker — a per-symbol Merkle leaf normally, a
-  // shared batch envelope on the fallback shape. Unlike Lazer's shared PTB
-  // handle, waterx's verify+feed is bundled into the per-ticker collect call, so
-  // its `buildUpdateCalls` emits nothing and the signed data is carried straight
-  // from the group's fetched data.
+  // Each signed V2 leaf is independently verifiable for its own ticker.
   const waterxLeafByTicker = new Map<string, WaterxSignedLeaf>();
-  const waterxEnvelopeByTicker = new Map<string, WaterxSignedEnvelope>();
+
   for (const group of servedGroups) {
     const { data } = group;
     const handle: RuleUpdateHandle | undefined =
@@ -473,27 +447,9 @@ export async function refreshOraclePrices(
         }
         break;
       case "waterx_rule": {
-        // waterx_rule emits no shared handle (verify+feed is bundled into the
-        // per-ticker collect call), so the signed data is carried straight from
-        // this group's fetched data to the feed leg below. Leaves are per-symbol
-        // and indexed BY symbol — never fanned out across the group like the
-        // envelope, since each leaf only verifies for its own symbol
-        // (`ECollectorSymbolMismatch`). A leaf for a symbol outside this group is
-        // dropped rather than carried: the feed leg is keyed by ticker anyway.
-        const leaves = waterxLeavesOf(data);
-        // `length > 0` matters: `{ leaves: [] }` is shape-valid (`[].every(...)`
-        // is `true`), so a bare truthiness test would TAKE this branch, carry
-        // nothing, and `break` past the envelope branch below.
-        if (leaves && leaves.length > 0) {
-          const served = new Set(group.tickers);
-          for (const leaf of leaves) {
-            if (served.has(leaf.symbol)) waterxLeafByTicker.set(leaf.symbol, leaf);
-          }
-        } else {
-          const envelope = waterxEnvelopeOf(data);
-          if (envelope) {
-            for (const ticker of group.tickers) waterxEnvelopeByTicker.set(ticker, envelope);
-          }
+        const served = new Set(group.tickers);
+        for (const leaf of waterxLeavesOf(data) ?? []) {
+          if (served.has(leaf.item.symbol)) waterxLeafByTicker.set(leaf.item.symbol, leaf);
         }
         // Fail the BUILD, not the chain. Both suppliers of `data` already
         // guarantee full coverage — the live fetch through `assertCoverage`, a
@@ -504,14 +460,11 @@ export async function refreshOraclePrices(
         // opaque on-chain `EMissingPriceSource` (or, if the rule is unweighted
         // for that ticker, as a silently thinner weighted set). This names the
         // tickers instead.
-        const uncarried = group.tickers.filter(
-          (t) => !waterxLeafByTicker.has(t) && !waterxEnvelopeByTicker.has(t),
-        );
+        const uncarried = group.tickers.filter((t) => !waterxLeafByTicker.has(t));
         if (uncarried.length > 0) {
           throw new Error(
             `waterx_rule update data carries no signed price for ticker(s): ${uncarried.join(", ")}. ` +
-              "Expected one signed leaf per ticker (or a batch envelope covering all of " +
-              "them) — a payload that serves none of a group's tickers must be reported " +
+              "Expected one V2 signed leaf per ticker — a payload that serves none of a group's tickers must be reported " +
               "as a miss, not fed.",
           );
         }
@@ -532,7 +485,6 @@ export async function refreshOraclePrices(
       ticker,
       lazerUpdate: lazerUpdateByTicker.get(ticker),
       waterxLeaf: waterxLeafByTicker.get(ticker),
-      waterxEnvelope: waterxEnvelopeByTicker.get(ticker),
     });
   }
 

@@ -140,7 +140,6 @@ export {
   fetchPythProHistory,
   fetchPythSymbolCatalog,
   fetchWaterxSignedLeaves,
-  fetchWaterxSignedUpdate,
   fetchWaterxUpdateData,
   getMarketStatus,
   isFreshWaterxEntry,
@@ -149,9 +148,6 @@ export {
   parsePythSchedule,
   PythProHistoryError,
   PythScheduleParseError,
-  // THE quote-center route ladder (leaves-first, envelope only where there is
-  // no leaf route). Both SDK planes go through it, so a consumer running its
-  // own prefetch reaches for the same one rather than re-deriving the ladder.
   pullWaterxQuotes,
   readLazerPrices,
   readPlanTickers,
@@ -164,12 +160,6 @@ export {
   // listed source carries it", or they drift from what the build accepts.
   servableTickers,
   WATERX_MAX_PRICE_AGE_MS,
-  waterxEnvelopeOf,
-  // Leaves are the DEFAULT waterx wire shape, so their accessor + parser belong
-  // on the same surface as `waterxEnvelopeOf` (and on the root, which re-exports
-  // this file). A prefetch cache written against the envelope-only surface would
-  // otherwise get `null` from its only accessor on the normal path and have to
-  // discover `@waterx/sdk/oracle` to fix it.
   waterxLeavesOf,
   parseSignedLeaves,
   MERKLE_ROOT_INTENT,
@@ -204,9 +194,7 @@ export type {
   // Payload types for the update-data cache seam: a consumer implementing
   // `UpdateDataProvider` has to name what it caches, in either shape.
   WaterxBatchItem,
-  WaterxEnvelopePayload,
   WaterxLeafPayload,
-  WaterxSignedEnvelope,
   WaterxSignedLeaf,
   WaterxUpdatePayload,
 } from "../oracle/index.ts";

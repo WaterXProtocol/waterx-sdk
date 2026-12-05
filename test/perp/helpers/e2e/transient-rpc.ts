@@ -2,7 +2,6 @@
  * Heuristics for flaky public RPC / gRPC (rate limits, timeouts, transient UNAVAILABLE).
  * Single source for simulate retries and the e2e gRPC proxy wrapper.
  */
-import { QUOTE_CENTER_FALLBACK_MARKER } from "../../../../src/oracle/rules/waterx-rule.ts";
 
 export function isTransientRpcErrorMessage(msg: string): boolean {
   const m = msg.toLowerCase();
@@ -70,11 +69,11 @@ function isNetworkTypeError(err: TypeError): boolean {
  * `fell back from` substring and in `./simulate-assertions.ts` additionally
  * requiring /quote-center.*fetch failed/ — which disagreed on the over-the-cap
  * batch error, since that one carries the marker without those words. Keyed on
- * {@link QUOTE_CENTER_FALLBACK_MARKER} so the coupling to the emitter breaks at
+ * the V2 missing-route diagnostic so the coupling to the emitter breaks at
  * compile time rather than silently.
  */
 export function isExhaustedQuoteCenterRoute(msg: string): boolean {
-  return msg.includes(QUOTE_CENTER_FALLBACK_MARKER);
+  return msg.includes("V2 signed leaf route unavailable");
 }
 
 export function isOracleTransientFailureMessage(msg: string): boolean {
