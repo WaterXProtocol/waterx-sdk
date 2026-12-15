@@ -31,8 +31,8 @@ importers:
         specifier: 0.10.6
         version: 0.10.6
       '@mysten/sui':
-        specifier: 2.38.0
-        version: 2.38.0(typescript@6.0.3)
+        specifier: 3.1.2
+        version: 3.1.2(typescript@6.0.3)
       '@types/node':
         specifier: 25.9.1
         version: 25.9.1
@@ -617,6 +617,10 @@ packages:
 
   '@mysten/sui@2.38.0':
     resolution: {integrity: sha512-j/uG+waSo62eWH0c3+a/3V8tnsAUTKfe7OIXtIDmhPLQcWnPCchf0R5WjxMx904Vh61qfYmrySFYoAau2+7bwA==}
+    engines: {node: '>=22'}
+
+  '@mysten/sui@3.1.2':
+    resolution: {integrity: sha512-yRSQqc8tB5hlGqKN/HfMu7LUw0xMONlNN+dS0hDmFB/IRkcOZoFBVSW+utiCIr7p5Nncl6XTWw0ocJDR9dYteQ==}
     engines: {node: '>=22'}
 
   '@mysten/utils@0.2.0':
@@ -2314,7 +2318,7 @@ snapshots:
       - '@gql.tada/vue-support'
       - typescript
 
-  '@mysten/sui@2.38.0(typescript@6.0.3)':
+  '@mysten/sui@3.1.2(typescript@6.0.3)':
     dependencies:
       '@graphql-typed-document-node/core': 3.2.0(graphql@17.1.0)
       '@mysten/bcs': 2.1.4
