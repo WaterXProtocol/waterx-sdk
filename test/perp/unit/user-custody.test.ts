@@ -1,6 +1,7 @@
 import { Transaction } from "@mysten/sui/transactions";
 import { describe, expect, it } from "vitest";
 
+import { createAccount } from "../../../src/account/account.ts";
 import {
   mintCredit,
   mintCreditFromRequest,
@@ -72,5 +73,24 @@ describe("user/custody PTB builders (native_custody)", () => {
       assetType: MOCK_CUSTODY_ASSET_TYPE,
     });
     expect(tx.getData().commands?.length).toBe(2);
+  });
+
+  it("mints and deposits to an account created in the same PTB", () => {
+    const tx = new Transaction();
+    const newAccountId = createAccount(client, tx, { alias: "new account" });
+
+    mintCreditToAccount(client, tx, {
+      accountId: newAccountId,
+      assetCoin: tx.object(PTB_DUMMY_DEPOSIT_COIN),
+      assetType: MOCK_CUSTODY_ASSET_TYPE,
+    });
+
+    const commands = tx.getData().commands;
+    expect(commands).toHaveLength(4);
+    expect(commands[1]).toMatchObject({ MoveCall: { function: "create_account" } });
+    expect(commands[2]).toMatchObject({ MoveCall: { function: "mint" } });
+    expect(commands[2]?.MoveCall?.arguments[3]).toMatchObject({ NestedResult: [1, 0] });
+    expect(commands[3]).toMatchObject({ MoveCall: { function: "consume_deposit_direct" } });
+    expect(commands[3]?.MoveCall?.arguments[1]).toMatchObject({ NestedResult: [2, 0] });
   });
 });
