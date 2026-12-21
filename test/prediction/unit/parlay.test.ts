@@ -18,7 +18,11 @@ import {
 } from "../../../src/generated/waterx_prediction/events.ts";
 import { CloseRequest } from "../../../src/generated/waterx_prediction/parlay.ts";
 import { SystemBetFilled } from "../../../src/generated/waterx_prediction/system_bet.ts";
-import { predictionViewCalls } from "../../../src/prediction/index.ts";
+import {
+  predictionEventTypes,
+  predictionSystemBetEvents,
+  predictionViewCalls,
+} from "../../../src/prediction/index.ts";
 import { Client } from "../../../src/sdk.ts";
 import { createMockPredictClient } from "../helpers/mock-client.ts";
 import { assertLastMoveCall, listMoveCalls } from "../helpers/ptb.ts";
@@ -49,8 +53,7 @@ const callIndices = (tx: Transaction, name: string) =>
     .getData()
     .commands.flatMap((command, index) => (command.MoveCall?.function === name ? [index] : []));
 
-// Sui Move ABI at WaterXProtocol/waterx-contract@94bc8afea224376919bee50477c8c1fa10e65a77.
-describe("Predict v9 parlay PTBs", () => {
+describe("Predict parlay PTBs", () => {
   it("places a parlay with a typed leg vector and no price indication", () => {
     const client = createMockPredictClient();
     const tx = placeParlay(client, new Transaction(), {
@@ -173,9 +176,10 @@ describe("Predict v9 parlay PTBs", () => {
   it("builds user cashout without a floor and keeper cashout amounts keyed by child ID", () => {
     const client = createMockPredictClient();
     const ticketId = "40";
+    const closeOrderId = "9007199254740995";
     for (const [action, target] of [
-      ["requestParlayClose", "request_parlay_close"],
-      ["requestSystemBetClose", "request_system_bet_close"],
+      ["requestParlayClose", "request_parlay_close_v2"],
+      ["requestSystemBetClose", "request_system_bet_close_v2"],
     ] as const) {
       const tx = buildParlayActionTx(client, { action, ticketId, expiresAtMs: common.expiresAtMs });
       assertLastMoveCall(tx, { module: "waterx_prediction", function: target });
@@ -185,7 +189,7 @@ describe("Predict v9 parlay PTBs", () => {
     }
     for (const [action, target] of [
       ["cancelSystemBet", "cancel_system_bet"],
-      ["cancelSystemBetClose", "cancel_system_bet_close"],
+      ["cancelSystemBetCloseLegacy", "cancel_system_bet_close"],
     ] as const) {
       const tx = buildParlayActionTx(client, { action, ticketId });
       assertLastMoveCall(tx, { module: "waterx_prediction", function: target });
@@ -193,13 +197,49 @@ describe("Predict v9 parlay PTBs", () => {
       expect(bcs.u64().parse(pureArgument(tx, 4))).toBe(ticketId);
     }
 
+    for (const [action, target] of [
+      ["cancelParlayClose", "cancel_parlay_close_v2"],
+      ["cancelSystemBetClose", "cancel_system_bet_close_v2"],
+    ] as const) {
+      for (const build of [buildParlayActionTx, buildParlayKeeperTx]) {
+        const tx = build(client, { action, ticketId, closeOrderId });
+        assertLastMoveCall(tx, { module: "waterx_prediction", function: target });
+        expect(moveCallArity(tx)).toBe(7);
+        expect(bcs.u64().parse(pureArgument(tx, 4))).toBe(ticketId);
+        expect(bcs.u64().parse(pureArgument(tx, 5))).toBe(closeOrderId);
+      }
+    }
+    const single = buildParlayKeeperTx(client, {
+      action: "confirmParlayClose",
+      ticketId,
+      closeOrderId,
+      proceeds: 7n,
+    });
+    assertLastMoveCall(single, {
+      module: "waterx_prediction",
+      function: "confirm_parlay_close_v2",
+    });
+    expect([4, 5, 6].map((i) => bcs.u64().parse(pureArgument(single, i)))).toEqual([
+      ticketId,
+      closeOrderId,
+      "7",
+    ]);
     const proceeds = [
       { parlayId: "42", amount: "9007199254740993" },
       { parlayId: "41", amount: "27" },
     ];
-    const tx = buildParlayKeeperTx(client, { action: "confirmSystemBetClose", ticketId, proceeds });
-    assertLastMoveCall(tx, { module: "waterx_prediction", function: "confirm_system_bet_close" });
-    expect(moveCallArity(tx)).toBe(7);
+    const tx = buildParlayKeeperTx(client, {
+      action: "confirmSystemBetClose",
+      ticketId,
+      closeOrderId,
+      proceeds,
+    });
+    assertLastMoveCall(tx, {
+      module: "waterx_prediction",
+      function: "confirm_system_bet_close_v2",
+    });
+    expect(moveCallArity(tx)).toBe(8);
+    expect(bcs.u64().parse(pureArgument(tx, 5))).toBe(closeOrderId);
     expect(bcs.u64().parse(pureArgument(tx, 4))).toBe(ticketId);
     expect(tx.getData().commands.at(-2)?.MakeMoveVec?.type).toBe(
       `${client.packageId()}::waterx_prediction::ParlayCloseAmount`,
@@ -213,10 +253,26 @@ describe("Predict v9 parlay PTBs", () => {
     expect(() =>
       buildParlayKeeperTx(client, {
         action: "confirmSystemBetClose",
+        closeOrderId,
         ticketId,
         proceeds: [proceeds[0]!, { parlayId: 42n, amount: 0n }],
       }),
     ).toThrow(/distinct parlay IDs/);
+  });
+
+  it("requires explicit legacy actions to finish a close without an ID", () => {
+    const client = createMockPredictClient();
+    const ticket = { ticketId: "41", proceeds: 3n };
+    expect(() =>
+      buildParlayKeeperTx(client, {
+        ...ticket,
+        action: "confirmParlayClose",
+        closeOrderId: undefined as never,
+      }),
+    ).toThrow();
+    const tx = buildParlayKeeperTx(client, { ...ticket, action: "confirmParlayCloseLegacy" });
+    assertLastMoveCall(tx, { module: "waterx_prediction", function: "confirm_parlay_close" });
+    expect(moveCallArity(tx)).toBe(7);
   });
 
   it("does not send an off-chain settlement payout override", () => {
@@ -310,6 +366,57 @@ it("decodes independently serialized v9 event and close layouts", () => {
   });
 });
 
+it("decodes the same exact V2 close ID from the batch and child events", () => {
+  const registry = "0x" + "cd".repeat(32);
+  const u64 = (value: string) => bcs.u64().serialize(value).toBytes();
+  const closeOrderId = "9007199254740993";
+  const children = ["41", "42"];
+  const header = (id: string) => [
+    bcs.Address.serialize(registry).toBytes(),
+    u64(id),
+    u64(closeOrderId),
+    bcs.Address.serialize(accountId).toBytes(),
+  ];
+  const timestamp = u64("12345");
+  const expiry = u64("20000");
+  const group = [...header("40"), bcs.vector(bcs.u64()).serialize(children).toBytes()];
+  const batch = predictionSystemBetEvents.SystemBetCloseRequestedV2.parse(
+    Buffer.concat([...group, expiry, timestamp]),
+  );
+  expect(batch).toMatchObject({
+    system_bet_id: "40",
+    close_order_id: closeOrderId,
+    parlay_ids: children,
+    expires_at_ms: "20000",
+  });
+  const child = header("41");
+  const request = predictionEventTypes.ParlayCloseRequestedV2.parse(
+    Buffer.concat([...child, expiry, timestamp]),
+  );
+  expect(request).toMatchObject({
+    parlay_id: "41",
+    close_order_id: batch.close_order_id,
+    expires_at_ms: "20000",
+  });
+  const closed = predictionEventTypes.ParlayClosedV2.parse(
+    Buffer.concat([...child, u64("9"), timestamp]),
+  );
+  expect(closed).toMatchObject({ close_order_id: closeOrderId, proceeds: "9" });
+  expect(
+    predictionEventTypes.ParlayCloseCancelledV2.parse(Buffer.concat([...child, timestamp]))
+      .close_order_id,
+  ).toBe(closeOrderId);
+  for (const codec of [
+    predictionSystemBetEvents.SystemBetCloseCancelledV2,
+    predictionSystemBetEvents.SystemBetClosedV2,
+  ]) {
+    expect(codec.parse(Buffer.concat([...group, timestamp]))).toMatchObject({
+      close_order_id: closeOrderId,
+      parlay_ids: children,
+    });
+  }
+});
+
 it("builds the shared parlay pool view call and decodes both u128 cash totals", () => {
   const client = createMockPredictClient();
   const tx = new Transaction();
@@ -394,6 +501,8 @@ it("reads the moved system-bet views through the unified facade with exact IDs",
   returnNext(optionU64.serialize(null).toBytes());
   returnNext(bcs.vector(bcs.u64()).serialize(ids).toBytes());
   returnNext(Uint8Array.of(0)); // Option<SystemBet>::None.
+  returnNext(optionU64.serialize(ticketId).toBytes());
+  returnNext(optionU64.serialize(null).toBytes());
 
   expect(await unified.predict.getParentSystemBetId({ ticketId })).toBe(systemBetId);
   expect(await unified.predict.getParentSystemBetId({ ticketId: "99" })).toBeNull();
@@ -401,16 +510,20 @@ it("reads the moved system-bet views through the unified facade with exact IDs",
     ids,
   );
   expect(await unified.predict.getSystemBet({ ticketId: systemBetId })).toBeNull();
+  expect(await unified.predict.getParlayCloseOrderId({ ticketId })).toBe(ticketId);
+  expect(await unified.predict.getSystemBetCloseOrderId({ ticketId: systemBetId })).toBeNull();
   const targets = [
     "parent_system_bet_id",
     "parent_system_bet_id",
     "sellable_group_ids",
     "system_bet",
+    "parlay_close_order_id",
+    "system_bet_close_order_id",
   ];
   for (const [index, [tx]] of simulate.mock.calls.entries()) {
     assertLastMoveCall(tx, { module: "view", function: targets[index] });
     expect(bcs.u64().parse(pureArgument(tx, 1))).toBe(
-      [ticketId, "99", systemBetId, systemBetId][index],
+      [ticketId, "99", systemBetId, systemBetId, ticketId, systemBetId][index],
     );
   }
 });

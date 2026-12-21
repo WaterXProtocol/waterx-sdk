@@ -197,8 +197,9 @@ exports[`prediction PTB builders > keeper flows 3`] = `
       "Input",
       "Input",
       "Input",
+      "Input",
     ],
-    "function": "confirm_close",
+    "function": "confirm_close_v2",
     "module": "waterx_prediction",
     "package": "0x99be07b27dbbd846eec72213f0ec221b3e7d38c8bfdee3cbf578b9bfa5df3481",
     "typeArguments": [
@@ -225,8 +226,9 @@ exports[`prediction PTB builders > keeper flows 4`] = `
       "Input",
       "Input",
       "Input",
+      "Input",
     ],
-    "function": "cancel_close",
+    "function": "cancel_close_v2",
     "module": "waterx_prediction",
     "package": "0x99be07b27dbbd846eec72213f0ec221b3e7d38c8bfdee3cbf578b9bfa5df3481",
     "typeArguments": [
