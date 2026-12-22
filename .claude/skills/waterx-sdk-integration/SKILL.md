@@ -114,7 +114,8 @@ const exec = await client.perp.signAndExecuteTransaction({ transaction: tx, sign
 const digest = exec.Transaction?.digest ?? "";
 
 // Read the concrete id from the executed transaction for storage or later PTBs.
-// Decode the event's `bcs`, which follows the Move struct layout.
+// Decode the event's `bcs`, never its `json`: only the BCS layout is the Move
+// struct itself.
 // (`as const` is load-bearing — it is what types `events` as present.)
 const res = await client.perp.grpcClient.getTransaction({
   digest,
