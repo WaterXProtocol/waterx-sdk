@@ -78,7 +78,10 @@ export abstract class BaseLineClient<Cfg extends WaterXConfig = WaterXConfig> {
     return this.grpcClient.getDynamicField({ parentId, name });
   }
 
-  waitForTransaction(digest: string) {
+  // `waitForTransaction`, `simulate` and `signAndExecuteTransaction` declare their return types on
+  // purpose. Left inferred, a build against @mysten/sui >= 2.22 emits declarations that name the
+  // `@mysten/sui/grpc` result types, which older 2.x versions inside the peer range do not export.
+  waitForTransaction(digest: string): Promise<SuiClientTypes.TransactionResult<object>> {
     return this.grpcClient.waitForTransaction({ digest });
   }
 
@@ -87,7 +90,9 @@ export abstract class BaseLineClient<Cfg extends WaterXConfig = WaterXConfig> {
    * transport policy (e.g. the prediction line wraps this with rate-limit
    * retry against the public testnet RPC).
    */
-  async simulate(tx: Transaction) {
+  async simulate(
+    tx: Transaction,
+  ): Promise<SuiClientTypes.SimulateTransactionResult<{ commandResults: true }>> {
     return this.grpcClient.simulateTransaction({
       transaction: tx,
       include: { commandResults: true },
@@ -101,7 +106,7 @@ export abstract class BaseLineClient<Cfg extends WaterXConfig = WaterXConfig> {
     transaction: Transaction | Uint8Array;
     additionalSignatures?: string[];
     include?: Include & SuiClientTypes.TransactionInclude;
-  }) {
+  }): Promise<SuiClientTypes.TransactionResult<Include & SuiClientTypes.TransactionInclude>> {
     return this.grpcClient.signAndExecuteTransaction(params);
   }
 
