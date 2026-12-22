@@ -58,9 +58,10 @@ function hostWith(
     isConstantTicker: (t: string) => (opts.constantTickers ?? []).includes(t),
     config: {
       symbols,
+      packages: { waterx_rule_v2: { original_id: "0xabc" } },
       objects: { oracle: { oracle: "0xoracle", aggregators } },
       oracle_rules: {
-        waterx: { package: "waterx_rule", feeds: waterxFeeds },
+        waterx: { package: "waterx_rule_v2", feeds: waterxFeeds },
         pyth_lazer: {
           package: "pyth_lazer_rule",
           lazer_state_object: "0xs",
@@ -78,7 +79,11 @@ function hostWith(
                 json: {
                   weights: {
                     contents: (byId.get(objectId) ?? []).map((w) => ({
-                      key: { name: `0xabc::aggregator::${w}` },
+                      key: {
+                        name: w.includes("::")
+                          ? w
+                          : `0xabc::${w === "WaterxRule" ? "waterx_rule" : "aggregator"}::${w}`,
+                      },
                       value: "1",
                     })),
                   },
@@ -107,6 +112,15 @@ describe("readOracleWeightCoverage — unsuppliable weights", () => {
     expect(rows.find((r) => r.ticker === "BTCUSD")?.unsuppliable).toEqual([]);
   });
 
+  it("does not mistake an older package's WaterxRule for the V2 witness", async () => {
+    const host = hostWith(
+      ["waterx_rule"],
+      { BTCUSD: ["0xdef::waterx_rule::WaterxRule"] },
+      { feeds: { waterx_rule: ["BTCUSD"] } },
+    );
+    const [row] = await readOracleWeightCoverage(host, ["BTCUSD"]);
+    expect(row?.unsuppliable).toEqual(["unconfigured:0xdef::waterx_rule::WaterxRule"]);
+  });
   it("flags a rule that EXISTS but is not in this client's fed set", async () => {
     const host = hostWith(
       ["waterx_rule"],

@@ -16,6 +16,10 @@ from the version number alone.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** WaterX signed updates require the admin-signed V2 Merkle leaf and V2 deployment Config. The legacy enclave/batch readers and fallback routes were removed. Signed-leg reads report `conf: null`; canonical reads are unchanged. ([#109](https://github.com/WaterXProtocol/waterx-sdk/pull/109))
+
 ### Added
 
 - `mintCredit`, `mintCreditToAccount`, and `custodyMint` accept a PTB account ID result, so the credit can be minted to an account created in the same transaction. ([#112](https://github.com/WaterXProtocol/waterx-sdk/pull/112))

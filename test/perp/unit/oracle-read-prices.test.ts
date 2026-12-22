@@ -14,10 +14,8 @@ import {
 } from "../../../src/oracle/read-prices.ts";
 import { LAZER_INFRA } from "../../../src/oracle/rules/pyth-lazer-rule.ts";
 import {
-  mockEnvelopeOnly,
   mockFetchResponse,
   mockLeafRoute,
-  rawEnvelope,
   requestedPaths,
 } from "../helpers/fixtures/quote-center.ts";
 
@@ -218,18 +216,6 @@ describe("readLazerPrices — non-finite decodes are omitted, not emitted", () =
 });
 
 describe("readQuoteCenterPrices", () => {
-  // The shared wire fixture, with XAUUSD pinned to the zero-divisor case the
-  // decode guard exists for (`confidence_scale: 0`).
-  const ENVELOPE = rawEnvelope(["BTCUSD", "XAUUSD"], {
-    XAUUSD: {
-      price_timestamp_ms: 1_784_799_998_000,
-      price_n: 2_400_000_000_000,
-      confidence_n: 0,
-      confidence_scale: 0,
-    },
-  });
-  const envelopeOnly = () => mockEnvelopeOnly(["BTCUSD", "XAUUSD"], ENVELOPE);
-
   it("takes the per-symbol LEAF route and never pulls the whole batch envelope", async () => {
     // The envelope is ONE signature over the entire registry, so a read plane
     // polling a few symbols would otherwise transfer and bigint-revive every
@@ -248,49 +234,13 @@ describe("readQuoteCenterPrices", () => {
 
     expect(out.get("BTCUSD")).toEqual({
       price: 63700,
-      conf: 10,
+      conf: null,
       publishTimeMs: 1784799999000,
-    });
-  });
-
-  it("falls back to the batch envelope against a quote-center with no leaf route", async () => {
-    const spy = envelopeOnly();
-
-    const out = await readQuoteCenterPrices({
-      endpoint: "https://qc.example",
-      tickers: ["BTCUSD", "XAUUSD"],
-    });
-
-    // The whole ladder, in order: both leaf rungs before the envelope.
-    expect(requestedPaths(spy)).toEqual([
-      "/v1/sign/bbo/consensus",
-      "/v1/quotes/leaves",
-      "/v1/quotes/update",
-    ]);
-    expect(out.get("BTCUSD")).toEqual({
-      price: 63700,
-      conf: 10,
-      publishTimeMs: 1784799999000,
-    });
-  });
-
-  it("a 0 scale decodes as 0 (no value), never Infinity", async () => {
-    envelopeOnly();
-
-    const out = await readQuoteCenterPrices({
-      endpoint: "https://qc.example",
-      tickers: ["XAUUSD"],
-    });
-
-    expect(out.get("XAUUSD")).toEqual({
-      price: 2400,
-      conf: 0, // confidence_scale 0 → 0, not Infinity
-      publishTimeMs: 1784799998000,
     });
   });
 
   it("drops served-but-unrequested symbols instead of leaking the whole envelope", async () => {
-    envelopeOnly();
+    mockLeafRoute(["BTCUSD", "XAUUSD"]);
 
     const out = await readQuoteCenterPrices({
       endpoint: "https://qc.example",

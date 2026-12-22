@@ -26,12 +26,7 @@ to check on-chain weights against the fed set during a weight migration: `assert
 
 PTB refresh per ticker is one `feed` leg per rule the ticker is configured for, then one `aggregate`
 (`oracle/aggregate.ts::refreshOraclePrices`). The `waterx_rule` leg pulls one signed Merkle **leaf** per
-ticker and verifies + feeds in a single `collect_single_with_proof`. The fetch walks `WATERX_LEAF_ROUTES`:
-`GET /v1/sign/bbo/consensus`, then `GET /v1/quotes/leaves` (same shape at the pre-rename path), and only
-when no leaf route answers falls back to the indivisible batch envelope `GET /v1/quotes/update` fed through
-`collect_batch_latest`, which rebuilds every item in-PTB to use one symbol's price. A 404 counts as "route
-missing" only when its body names neither an error `code` nor a symbol; every other status throws (see
-`fetchWaterxSignedLeaves`). A response that does not cover every requested ticker is rejected at fetch.
+ticker and verifies + feeds in a single `collect_single_with_proof`. The only signed transport is `GET /v1/sign/bbo/consensus`. A leaf has the V2 Config ID, public key, signed timestamp, root, proof and signature alongside a nested five-field `item`. The deployment document must reference `waterx_rule_v2`; the leaf never selects a transaction target. Missing signed routes fail without fallback. Strict reads require coverage; partial prefetch reports gaps.
 
 **Replay disposition** (the `waterx_rule` module in `waterx-contract`): on the `collect_*` paths a replayed
 per-symbol signed timestamp **abstains** (`WaterxRuleDeclined { reason: Replay }`) — the chain already

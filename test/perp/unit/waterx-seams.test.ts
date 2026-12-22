@@ -9,59 +9,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  fetchWaterxSignedLeaves,
-  fetchWaterxSignedUpdate,
   fetchWaterxUpdateData,
   isFreshWaterxEntry,
-  parseSignedEnvelope,
   parseSignedLeaves,
   WATERX_MAX_PRICE_AGE_MS,
   waterxLeavesOf,
   WaterxRule,
 } from "../../../src/oracle/rules/waterx-rule.ts";
-import {
-  rawEnvelopeText as envelopeText,
-  rawLeavesText as leavesText,
-  mockQuoteCenter,
-  rawEnvelope,
-} from "../helpers/fixtures/quote-center.ts";
+import { rawLeavesText as leavesText, mockQuoteCenter } from "../helpers/fixtures/quote-center.ts";
 import { createUnitTestClient } from "../helpers/test-client.ts";
 
 afterEach(() => vi.restoreAllMocks());
-
-describe("fetchWaterxSignedLeaves / fetchWaterxSignedUpdate (public seams)", () => {
-  it("fetchWaterxSignedLeaves returns parsed leaves on 200 and { unavailable } on a 404 route", async () => {
-    mockQuoteCenter({ leaves: { text: leavesText(["BTCUSD"]) } });
-    const pulled = await fetchWaterxSignedLeaves("https://qc.example", ["BTCUSD"]);
-    expect("leaves" in pulled && pulled.leaves).toHaveLength(1);
-
-    vi.restoreAllMocks();
-    mockQuoteCenter({});
-    const missing = await fetchWaterxSignedLeaves("https://qc.example", ["BTCUSD"]);
-    expect("unavailable" in missing).toBe(true);
-  });
-
-  it("fetchWaterxSignedUpdate returns the parsed envelope with exact-bigint u64s", async () => {
-    mockQuoteCenter({ update: { text: envelopeText(["BTCUSD"]) } });
-
-    const envelope = await fetchWaterxSignedUpdate("https://qc.example", ["BTCUSD"]);
-
-    expect(envelope.intent).toBe(1);
-    expect(envelope.timestamp_ms).toBe(1_784_800_000_000n);
-    expect(envelope.payload.items[0]!.price_n).toBe(63_700_000_000_000n);
-  });
-
-  it("fetchWaterxSignedUpdate rejects a wrong-intent envelope (mispointed endpoint)", async () => {
-    // Tampered on the OBJECT, not the serialized text: the intent gate is what
-    // is under test, and a string-replace would silently stop matching if the
-    // shared fixture's spacing ever changed.
-    mockQuoteCenter({ update: { body: { ...rawEnvelope(["BTCUSD"]), intent: 2 } } });
-
-    await expect(fetchWaterxSignedUpdate("https://qc.example", ["BTCUSD"])).rejects.toThrow(
-      /intent 2, expected BATCH_PRICE_INTENT 1/,
-    );
-  });
-});
 
 describe("fetchWaterxUpdateData — coverage policy", () => {
   it("strict (default) throws on a coverage gap, exactly like rule.fetchUpdateData", async () => {
@@ -110,26 +68,7 @@ describe("fetchWaterxUpdateData — coverage policy", () => {
 
     expect(missing).toEqual(["ETHUSD"]);
     const leaves = waterxLeavesOf(data);
-    expect(leaves?.map((leaf) => leaf.symbol)).toEqual(["BTCUSD"]);
-  });
-
-  it("partial: the envelope fallback is kept iff it covers ≥1 requested ticker (indivisible)", async () => {
-    const client = createUnitTestClient({ oracleSource: "waterx_rule" });
-    mockQuoteCenter({ update: { text: envelopeText(["BTCUSD"]) } }); // no leaf route
-
-    const covered = await fetchWaterxUpdateData(client, ["BTCUSD", "ETHUSD"], {
-      coverage: "partial",
-    });
-    expect(covered.missing).toEqual(["ETHUSD"]);
-    expect(covered.data?.kind).toBe("waterx_rule");
-
-    vi.restoreAllMocks();
-    mockQuoteCenter({ update: { text: envelopeText(["XAUUSD"]) } }); // serves none requested
-    const uncovered = await fetchWaterxUpdateData(client, ["BTCUSD", "ETHUSD"], {
-      coverage: "partial",
-    });
-    expect(uncovered.data).toBeNull();
-    expect(uncovered.missing.sort()).toEqual(["BTCUSD", "ETHUSD"]);
+    expect(leaves?.map((leaf) => leaf.item.symbol)).toEqual(["BTCUSD"]);
   });
 
   it("partial: all-unlisted resolves { data: null, missing: <all> } without any fetch", async () => {
@@ -158,21 +97,6 @@ describe("WaterxRule.updateIdentityBySymbol — the F-014 replay key, rule-owned
       new Map([
         ["BTCUSD", 1_784_800_000_000n],
         ["ETHUSD", 1_784_800_000_000n],
-      ]),
-    );
-  });
-
-  it("envelope → every covered symbol keyed to the ONE batch timestamp_ms", () => {
-    const envelope = parseSignedEnvelope(envelopeText(["BTCUSD", "XAUUSD"]));
-    const identity = WaterxRule.updateIdentityBySymbol!({
-      kind: "waterx_rule",
-      payload: { envelope },
-    });
-
-    expect(identity).toEqual(
-      new Map([
-        ["BTCUSD", 1_784_800_000_000n],
-        ["XAUUSD", 1_784_800_000_000n],
       ]),
     );
   });

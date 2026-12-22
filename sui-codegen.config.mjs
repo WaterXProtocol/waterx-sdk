@@ -70,8 +70,8 @@ const config = {
       },
     },
     {
-      package: "@waterx/rule",
-      path: resolve(contracts, "waterx_oracle_rule/waterx_rule"),
+      package: "@waterx/rule-v2",
+      path: resolve(contracts, "waterx_oracle_rule/waterx_rule_v2"),
       generate: {
         types: true,
         functions: true,
