@@ -397,15 +397,38 @@ export const ParlayCloseRequested = new MoveStruct({ name: `${$moduleName}::Parl
         expires_at_ms: bcs.u64(),
         event_ts: bcs.u64()
     } });
+export const ParlayCloseRequestedV2 = new MoveStruct({ name: `${$moduleName}::ParlayCloseRequestedV2`, fields: {
+        market_registry_id: bcs.Address,
+        parlay_id: bcs.u64(),
+        close_order_id: bcs.u64(),
+        account_id: bcs.Address,
+        expires_at_ms: bcs.u64(),
+        event_ts: bcs.u64()
+    } });
 export const ParlayCloseCancelled = new MoveStruct({ name: `${$moduleName}::ParlayCloseCancelled`, fields: {
         market_registry_id: bcs.Address,
         parlay_id: bcs.u64(),
         account_id: bcs.Address,
         event_ts: bcs.u64()
     } });
+export const ParlayCloseCancelledV2 = new MoveStruct({ name: `${$moduleName}::ParlayCloseCancelledV2`, fields: {
+        market_registry_id: bcs.Address,
+        parlay_id: bcs.u64(),
+        close_order_id: bcs.u64(),
+        account_id: bcs.Address,
+        event_ts: bcs.u64()
+    } });
 export const ParlayClosed = new MoveStruct({ name: `${$moduleName}::ParlayClosed`, fields: {
         market_registry_id: bcs.Address,
         parlay_id: bcs.u64(),
+        account_id: bcs.Address,
+        proceeds: bcs.u64(),
+        event_ts: bcs.u64()
+    } });
+export const ParlayClosedV2 = new MoveStruct({ name: `${$moduleName}::ParlayClosedV2`, fields: {
+        market_registry_id: bcs.Address,
+        parlay_id: bcs.u64(),
+        close_order_id: bcs.u64(),
         account_id: bcs.Address,
         proceeds: bcs.u64(),
         event_ts: bcs.u64()

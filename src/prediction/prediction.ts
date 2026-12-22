@@ -408,9 +408,25 @@ export function cancelOrder(
   return tx;
 }
 
-export interface ConfirmCloseParams extends KeeperBaseParams {
+export interface CancelCloseParams extends KeeperBaseParams {
   positionId: bigint | number | string;
+  /** Use order_id from the same CloseRequested event as positionId, including on retries. */
+  closeOrderId: bigint | number | string;
+}
+
+export interface ConfirmCloseParams extends CancelCloseParams {
   proceeds: bigint | number | string;
+}
+
+function keeperCloseArguments(client: PredictClient, tx: Transaction, params: CancelCloseParams) {
+  return [
+    tx.object(resolveGlobalConfig(client, params.globalConfig)),
+    createAccountRequest(client, tx, params),
+    tx.object(resolveMarketRegistry(client, params.marketRegistry)),
+    tx.object(resolveAccountRegistry(client, params.accountRegistry)),
+    tx.pure.u64(toBigInt(params.positionId)),
+    tx.pure.u64(toBigInt(params.closeOrderId)),
+  ];
 }
 
 export function confirmClose(
@@ -418,16 +434,11 @@ export function confirmClose(
   tx: Transaction,
   params: ConfirmCloseParams,
 ): Transaction {
-  const keeperRequest = createAccountRequest(client, tx, params);
   tx.moveCall({
-    target: `${resolvePackageId(client, params.packageId)}::waterx_prediction::confirm_close`,
+    target: `${resolvePackageId(client, params.packageId)}::waterx_prediction::confirm_close_v2`,
     typeArguments: [resolveSettlementCoinType(client, params.settlementCoinType)],
     arguments: [
-      tx.object(resolveGlobalConfig(client, params.globalConfig)),
-      keeperRequest,
-      tx.object(resolveMarketRegistry(client, params.marketRegistry)),
-      tx.object(resolveAccountRegistry(client, params.accountRegistry)),
-      tx.pure.u64(toBigInt(params.positionId)),
+      ...keeperCloseArguments(client, tx, params),
       tx.pure.u64(toBigInt(params.proceeds)),
       clockArg(tx),
     ],
@@ -435,27 +446,15 @@ export function confirmClose(
   return tx;
 }
 
-export interface CancelCloseParams extends KeeperBaseParams {
-  positionId: bigint | number | string;
-}
-
 export function cancelClose(
   client: PredictClient,
   tx: Transaction,
   params: CancelCloseParams,
 ): Transaction {
-  const keeperRequest = createAccountRequest(client, tx, params);
   tx.moveCall({
-    target: `${resolvePackageId(client, params.packageId)}::waterx_prediction::cancel_close`,
+    target: `${resolvePackageId(client, params.packageId)}::waterx_prediction::cancel_close_v2`,
     typeArguments: [resolveSettlementCoinType(client, params.settlementCoinType)],
-    arguments: [
-      tx.object(resolveGlobalConfig(client, params.globalConfig)),
-      keeperRequest,
-      tx.object(resolveMarketRegistry(client, params.marketRegistry)),
-      tx.object(resolveAccountRegistry(client, params.accountRegistry)),
-      tx.pure.u64(toBigInt(params.positionId)),
-      clockArg(tx),
-    ],
+    arguments: [...keeperCloseArguments(client, tx, params), clockArg(tx)],
   });
   return tx;
 }

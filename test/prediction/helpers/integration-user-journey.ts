@@ -1,5 +1,6 @@
 import { Transaction } from "@mysten/sui/transactions";
 import type { PredictClient } from "~predict/client.ts";
+import { getPosition } from "~predict/fetch.ts";
 import { confirmClose, fillOrder, placeOrder, requestClose } from "~predict/prediction.ts";
 
 import {
@@ -105,7 +106,9 @@ export async function simulateConfirmClose(
   positionId: bigint,
 ): Promise<SimulateResult> {
   const tx = new Transaction();
-  confirmClose(client, tx, { positionId, proceeds: 1n });
+  const { closeOrderId } = await getPosition(client, { positionId });
+  if (closeOrderId === null) throw new Error("Expected a pending close order");
+  confirmClose(client, tx, { positionId, closeOrderId, proceeds: 1n });
   const result = await expectSimulateSuccess(client, tx);
   assertSimulateSucceeded(result, "confirmClose");
   return result;

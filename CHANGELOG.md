@@ -18,9 +18,15 @@ from the version number alone.
 
 ### Added
 
+- `mintCredit`, `mintCreditToAccount`, and `custodyMint` accept a PTB account ID result, so the credit can be minted to an account created in the same transaction. ([#112](https://github.com/WaterXProtocol/waterx-sdk/pull/112))
+
 - Build and read Predict v9 parlay and system-bet tickets with [contract #176 at `94bc8af`](https://github.com/WaterXProtocol/waterx-contract/tree/94bc8afea224376919bee50477c8c1fa10e65a77/waterx_prediction). System-bet placement takes complete leg groups, keeper fill and cashout amounts are keyed by child parlay ID, and user close requests contain only an expiry. The SDK exposes parent-ID and sellable-group views and the registry's tracked obligations through `predictionViewCalls.parlayPool`. Keepers can reject an unfilled child by its parlay ID. `predictionEventTypes.VoucherParlayPositionSettled` decodes terminal voucher losses, winning payments, and void refunds. ([#108](https://github.com/WaterXProtocol/waterx-sdk/pull/108))
 
+- Predict V2 cashout events and pending ID views for standalone parlays and System Bets. A single close ID covers every child in a batch (WaterXProtocol/waterx-contract#185, #111).
+
 ### Changed
+
+- **Breaking**. Predict keeper `confirmClose` and `cancelClose` require `closeOrderId` from the original `CloseRequested.order_id`. They call `confirm_close_v2` and `cancel_close_v2` so the contract checks the exact position and close order pair. Parlay and System Bet close actions now use V2 and require the request's `close_order_id` as `closeOrderId` for confirmation and cancellation. Use the explicit `Legacy` action suffix only for pending requests created before the upgrade (#111).
 
 - Build and test with `@mysten/sui` 3.1.2 and allow it as a peer alongside the existing 2.x range. ([#110](https://github.com/WaterXProtocol/waterx-sdk/pull/110))
 

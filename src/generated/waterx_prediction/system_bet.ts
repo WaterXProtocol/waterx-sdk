@@ -8,6 +8,9 @@ const $moduleName = '@waterx/prediction::system_bet';
 export const SystemBetKey = new MoveStruct({ name: `${$moduleName}::SystemBetKey`, fields: {
         system_bet_id: bcs.u64()
     } });
+export const SystemBetCloseKey = new MoveStruct({ name: `${$moduleName}::SystemBetCloseKey`, fields: {
+        system_bet_id: bcs.u64()
+    } });
 export const SystemBet = new MoveStruct({ name: `${$moduleName}::SystemBet`, fields: {
         account_id: bcs.Address,
         stake_per_group: bcs.u64(),
@@ -33,6 +36,31 @@ export const SystemBetFilled = new MoveStruct({ name: `${$moduleName}::SystemBet
 export const SystemBetClosed = new MoveStruct({ name: `${$moduleName}::SystemBetClosed`, fields: {
         registry_id: bcs.Address,
         system_bet_id: bcs.u64(),
+        parlay_ids: bcs.vector(bcs.u64()),
+        timestamp_ms: bcs.u64()
+    } });
+export const SystemBetCloseRequestedV2 = new MoveStruct({ name: `${$moduleName}::SystemBetCloseRequestedV2`, fields: {
+        registry_id: bcs.Address,
+        system_bet_id: bcs.u64(),
+        close_order_id: bcs.u64(),
+        account_id: bcs.Address,
+        parlay_ids: bcs.vector(bcs.u64()),
+        expires_at_ms: bcs.u64(),
+        timestamp_ms: bcs.u64()
+    } });
+export const SystemBetCloseCancelledV2 = new MoveStruct({ name: `${$moduleName}::SystemBetCloseCancelledV2`, fields: {
+        registry_id: bcs.Address,
+        system_bet_id: bcs.u64(),
+        close_order_id: bcs.u64(),
+        account_id: bcs.Address,
+        parlay_ids: bcs.vector(bcs.u64()),
+        timestamp_ms: bcs.u64()
+    } });
+export const SystemBetClosedV2 = new MoveStruct({ name: `${$moduleName}::SystemBetClosedV2`, fields: {
+        registry_id: bcs.Address,
+        system_bet_id: bcs.u64(),
+        close_order_id: bcs.u64(),
+        account_id: bcs.Address,
         parlay_ids: bcs.vector(bcs.u64()),
         timestamp_ms: bcs.u64()
     } });

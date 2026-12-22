@@ -647,7 +647,7 @@ export interface RequestSystemBetCloseOptions {
         string
     ];
 }
-/** Request cashout of all currently sellable groups without a price floor. */
+/** Legacy requests remain available only during the version overlap. */
 export function requestSystemBetClose(options: RequestSystemBetCloseOptions) {
     const packageAddress = options.package ?? '@waterx/prediction';
     const argumentsTypes = [
@@ -664,6 +664,49 @@ export function requestSystemBetClose(options: RequestSystemBetCloseOptions) {
         package: packageAddress,
         module: 'waterx_prediction',
         function: 'request_system_bet_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface RequestSystemBetCloseV2Arguments {
+    globalConfig: RawTransactionArgument<string>;
+    registry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    systemBetId: RawTransactionArgument<number | bigint>;
+    expiresAtMs: RawTransactionArgument<number | bigint>;
+}
+export interface RequestSystemBetCloseV2Options {
+    package?: string;
+    arguments: RequestSystemBetCloseV2Arguments | [
+        globalConfig: RawTransactionArgument<string>,
+        registry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        systemBetId: RawTransactionArgument<number | bigint>,
+        expiresAtMs: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** One order ID covers all sellable groups in this cashout. */
+export function requestSystemBetCloseV2(options: RequestSystemBetCloseV2Options) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "registry", "wxaRegistry", "senderRequest", "systemBetId", "expiresAtMs"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'request_system_bet_close_v2',
         arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
         typeArguments: options.typeArguments
     });
@@ -690,7 +733,6 @@ export interface ConfirmSystemBetCloseOptions {
         string
     ];
 }
-/** If settlement removed a group from the quote, reject the whole fill. */
 export function confirmSystemBetClose(options: ConfirmSystemBetCloseOptions) {
     const packageAddress = options.package ?? '@waterx/prediction';
     const argumentsTypes = [
@@ -707,6 +749,51 @@ export function confirmSystemBetClose(options: ConfirmSystemBetCloseOptions) {
         package: packageAddress,
         module: 'waterx_prediction',
         function: 'confirm_system_bet_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface ConfirmSystemBetCloseV2Arguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    registry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    systemBetId: RawTransactionArgument<number | bigint>;
+    closeOrderId: RawTransactionArgument<number | bigint>;
+    proceeds: TransactionArgument;
+}
+export interface ConfirmSystemBetCloseV2Options {
+    package?: string;
+    arguments: ConfirmSystemBetCloseV2Arguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        registry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        systemBetId: RawTransactionArgument<number | bigint>,
+        closeOrderId: RawTransactionArgument<number | bigint>,
+        proceeds: TransactionArgument
+    ];
+    typeArguments: [
+        string
+    ];
+}
+export function confirmSystemBetCloseV2(options: ConfirmSystemBetCloseV2Options) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        'u64',
+        'vector<null>',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "registry", "wxaRegistry", "systemBetId", "closeOrderId", "proceeds"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'confirm_system_bet_close_v2',
         arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
         typeArguments: options.typeArguments
     });
@@ -731,10 +818,6 @@ export interface CancelSystemBetCloseOptions {
         string
     ];
 }
-/**
- * Releases still-pending child requests. A child that already resolved needs no
- * release.
- */
 export function cancelSystemBetClose(options: CancelSystemBetCloseOptions) {
     const packageAddress = options.package ?? '@waterx/prediction';
     const argumentsTypes = [
@@ -750,6 +833,48 @@ export function cancelSystemBetClose(options: CancelSystemBetCloseOptions) {
         package: packageAddress,
         module: 'waterx_prediction',
         function: 'cancel_system_bet_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface CancelSystemBetCloseV2Arguments {
+    globalConfig: RawTransactionArgument<string>;
+    registry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    systemBetId: RawTransactionArgument<number | bigint>;
+    closeOrderId: RawTransactionArgument<number | bigint>;
+}
+export interface CancelSystemBetCloseV2Options {
+    package?: string;
+    arguments: CancelSystemBetCloseV2Arguments | [
+        globalConfig: RawTransactionArgument<string>,
+        registry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        systemBetId: RawTransactionArgument<number | bigint>,
+        closeOrderId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+export function cancelSystemBetCloseV2(options: CancelSystemBetCloseV2Options) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "registry", "wxaRegistry", "senderRequest", "systemBetId", "closeOrderId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'cancel_system_bet_close_v2',
         arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
         typeArguments: options.typeArguments
     });
@@ -1444,11 +1569,7 @@ export interface ConfirmCloseOptions {
         string
     ];
 }
-/**
- * Keeper reports the Polymarket sell back to chain. Pays user `proceeds` and
- * closes the position. Aborts if `proceeds < close_min_proceeds`. Account-backed
- * close confirmation. Proceeds are credited to the owning waterx_account.
- */
+/** During version overlap older keepers can still use the position-only ABI. */
 export function confirmClose(options: ConfirmCloseOptions) {
     const packageAddress = options.package ?? '@waterx/prediction';
     const argumentsTypes = [
@@ -1465,6 +1586,52 @@ export function confirmClose(options: ConfirmCloseOptions) {
         package: packageAddress,
         module: 'waterx_prediction',
         function: 'confirm_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface ConfirmCloseV2Arguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    positionId: RawTransactionArgument<number | bigint>;
+    closeOrderId: RawTransactionArgument<number | bigint>;
+    proceeds: RawTransactionArgument<number | bigint>;
+}
+export interface ConfirmCloseV2Options {
+    package?: string;
+    arguments: ConfirmCloseV2Arguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        positionId: RawTransactionArgument<number | bigint>,
+        closeOrderId: RawTransactionArgument<number | bigint>,
+        proceeds: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** The close ID is the order_id in CloseRequested, including for split positions. */
+export function confirmCloseV2(options: ConfirmCloseV2Options) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        'u64',
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "marketRegistry", "wxaRegistry", "positionId", "closeOrderId", "proceeds"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'confirm_close_v2',
         arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
         typeArguments: options.typeArguments
     });
@@ -1489,11 +1656,7 @@ export interface CancelCloseOptions {
         string
     ];
 }
-/**
- * Keeper-initiated cancel of a PendingClose request. Used when the
- * waterx_prediction couldn't sell on Polymarket. Reverts position to Open — shares
- * are intact.
- */
+/** During version overlap older keepers can still use the position-only ABI. */
 export function cancelClose(options: CancelCloseOptions) {
     const packageAddress = options.package ?? '@waterx/prediction';
     const argumentsTypes = [
@@ -1509,6 +1672,49 @@ export function cancelClose(options: CancelCloseOptions) {
         package: packageAddress,
         module: 'waterx_prediction',
         function: 'cancel_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface CancelCloseV2Arguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    positionId: RawTransactionArgument<number | bigint>;
+    closeOrderId: RawTransactionArgument<number | bigint>;
+}
+export interface CancelCloseV2Options {
+    package?: string;
+    arguments: CancelCloseV2Arguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        positionId: RawTransactionArgument<number | bigint>,
+        closeOrderId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** Releases only the named pending close, preserving the position's shares. */
+export function cancelCloseV2(options: CancelCloseV2Options) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "marketRegistry", "wxaRegistry", "positionId", "closeOrderId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'cancel_close_v2',
         arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
         typeArguments: options.typeArguments
     });
@@ -1935,6 +2141,48 @@ export function requestParlayClose(options: RequestParlayCloseOptions) {
         typeArguments: options.typeArguments
     });
 }
+export interface RequestParlayCloseV2Arguments {
+    globalConfig: RawTransactionArgument<string>;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    parlayId: RawTransactionArgument<number | bigint>;
+    expiresAtMs: RawTransactionArgument<number | bigint>;
+}
+export interface RequestParlayCloseV2Options {
+    package?: string;
+    arguments: RequestParlayCloseV2Arguments | [
+        globalConfig: RawTransactionArgument<string>,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        parlayId: RawTransactionArgument<number | bigint>,
+        expiresAtMs: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+export function requestParlayCloseV2(options: RequestParlayCloseV2Options) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "marketRegistry", "wxaRegistry", "senderRequest", "parlayId", "expiresAtMs"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'request_parlay_close_v2',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
 export interface CancelParlayCloseArguments {
     globalConfig: RawTransactionArgument<string>;
     marketRegistry: RawTransactionArgument<string>;
@@ -1970,6 +2218,48 @@ export function cancelParlayClose(options: CancelParlayCloseOptions) {
         package: packageAddress,
         module: 'waterx_prediction',
         function: 'cancel_parlay_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface CancelParlayCloseV2Arguments {
+    globalConfig: RawTransactionArgument<string>;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    senderRequest: TransactionArgument;
+    parlayId: RawTransactionArgument<number | bigint>;
+    closeOrderId: RawTransactionArgument<number | bigint>;
+}
+export interface CancelParlayCloseV2Options {
+    package?: string;
+    arguments: CancelParlayCloseV2Arguments | [
+        globalConfig: RawTransactionArgument<string>,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        senderRequest: TransactionArgument,
+        parlayId: RawTransactionArgument<number | bigint>,
+        closeOrderId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+export function cancelParlayCloseV2(options: CancelParlayCloseV2Options) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "marketRegistry", "wxaRegistry", "senderRequest", "parlayId", "closeOrderId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'cancel_parlay_close_v2',
         arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
         typeArguments: options.typeArguments
     });
@@ -2012,6 +2302,51 @@ export function confirmParlayClose(options: ConfirmParlayCloseOptions) {
         package: packageAddress,
         module: 'waterx_prediction',
         function: 'confirm_parlay_close',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface ConfirmParlayCloseV2Arguments {
+    globalConfig: RawTransactionArgument<string>;
+    keeperRequest: TransactionArgument;
+    marketRegistry: RawTransactionArgument<string>;
+    wxaRegistry: RawTransactionArgument<string>;
+    parlayId: RawTransactionArgument<number | bigint>;
+    closeOrderId: RawTransactionArgument<number | bigint>;
+    proceeds: RawTransactionArgument<number | bigint>;
+}
+export interface ConfirmParlayCloseV2Options {
+    package?: string;
+    arguments: ConfirmParlayCloseV2Arguments | [
+        globalConfig: RawTransactionArgument<string>,
+        keeperRequest: TransactionArgument,
+        marketRegistry: RawTransactionArgument<string>,
+        wxaRegistry: RawTransactionArgument<string>,
+        parlayId: RawTransactionArgument<number | bigint>,
+        closeOrderId: RawTransactionArgument<number | bigint>,
+        proceeds: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+export function confirmParlayCloseV2(options: ConfirmParlayCloseV2Options) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        null,
+        null,
+        null,
+        'u64',
+        'u64',
+        'u64',
+        '0x2::clock::Clock'
+    ] satisfies (string | null)[];
+    const parameterNames = ["globalConfig", "keeperRequest", "marketRegistry", "wxaRegistry", "parlayId", "closeOrderId", "proceeds"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'waterx_prediction',
+        function: 'confirm_parlay_close_v2',
         arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
         typeArguments: options.typeArguments
     });

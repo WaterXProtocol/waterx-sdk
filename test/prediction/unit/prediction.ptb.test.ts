@@ -1,4 +1,6 @@
+import { bcs } from "@mysten/sui/bcs";
 import { Transaction } from "@mysten/sui/transactions";
+import { fromBase64 } from "@mysten/sui/utils";
 import { DEFAULT_FORCE_CLAIM_CHUNK_SIZE } from "~predict/constants.ts";
 import {
   adminPlaceOrderFor,
@@ -107,12 +109,28 @@ describe("prediction PTB builders", () => {
     expect(listMoveCalls(txCancelOrder)).toMatchSnapshot();
 
     const txConfirm = new Transaction();
-    confirmClose(client, txConfirm, { positionId: 2n, proceeds: 5n });
+    confirmClose(client, txConfirm, {
+      positionId: 2n,
+      closeOrderId: 9007199254740993n,
+      proceeds: 5n,
+    });
     expect(listMoveCalls(txConfirm)).toMatchSnapshot();
 
     const txCancelClose = new Transaction();
-    cancelClose(client, txCancelClose, { positionId: 2n });
+    cancelClose(client, txCancelClose, { positionId: 2n, closeOrderId: 9007199254740993n });
     expect(listMoveCalls(txCancelClose)).toMatchSnapshot();
+
+    for (const tx of [txConfirm, txCancelClose]) {
+      const { commands, inputs } = tx.getData();
+      const close = commands.at(-1)!.MoveCall!;
+      const values = close.arguments.slice(4, -1).map((arg) => {
+        if (arg.$kind !== "Input") throw new Error("Expected a pure u64 input");
+        return bcs.u64().parse(fromBase64(inputs[arg.Input]!.Pure!.bytes));
+      });
+      expect(values).toEqual(
+        tx === txConfirm ? ["2", "9007199254740993", "5"] : ["2", "9007199254740993"],
+      );
+    }
 
     const txForce = new Transaction();
     forceClaim(client, txForce, { positionId: 2n });
