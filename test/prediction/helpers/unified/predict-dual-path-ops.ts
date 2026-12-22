@@ -130,13 +130,15 @@ export function predictOpsDualPathCases(client: PredictClient): PredictDualPathC
     ),
     caseMutate(
       "confirmClose",
-      (c, tx) => confirmClose(c, tx, { positionId: 2n, proceeds: 5n }),
-      (p, tx) => p.confirmClose(tx, { positionId: 2n, proceeds: 5n }),
+      (c, tx) =>
+        confirmClose(c, tx, { positionId: 2n, closeOrderId: 9007199254740993n, proceeds: 5n }),
+      (p, tx) =>
+        p.confirmClose(tx, { positionId: 2n, closeOrderId: 9007199254740993n, proceeds: 5n }),
     ),
     caseMutate(
       "cancelClose",
-      (c, tx) => cancelClose(c, tx, { positionId: 2n }),
-      (p, tx) => p.cancelClose(tx, { positionId: 2n }),
+      (c, tx) => cancelClose(c, tx, { positionId: 2n, closeOrderId: 9007199254740993n }),
+      (p, tx) => p.cancelClose(tx, { positionId: 2n, closeOrderId: 9007199254740993n }),
     ),
     caseMutate(
       "forceClaim",

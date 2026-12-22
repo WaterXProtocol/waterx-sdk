@@ -284,6 +284,66 @@ export function parentSystemBetId(options: ParentSystemBetIdOptions) {
         typeArguments: options.typeArguments
     });
 }
+export interface ParlayCloseOrderIdArguments {
+    registry: RawTransactionArgument<string>;
+    parlayId: RawTransactionArgument<number | bigint>;
+}
+export interface ParlayCloseOrderIdOptions {
+    package?: string;
+    arguments: ParlayCloseOrderIdArguments | [
+        registry: RawTransactionArgument<string>,
+        parlayId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** Pending V2 cashout ID, including the shared batch ID for a pending child. */
+export function parlayCloseOrderId(options: ParlayCloseOrderIdOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        'u64'
+    ] satisfies (string | null)[];
+    const parameterNames = ["registry", "parlayId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'view',
+        function: 'parlay_close_order_id',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
+export interface SystemBetCloseOrderIdArguments {
+    registry: RawTransactionArgument<string>;
+    systemBetId: RawTransactionArgument<number | bigint>;
+}
+export interface SystemBetCloseOrderIdOptions {
+    package?: string;
+    arguments: SystemBetCloseOrderIdArguments | [
+        registry: RawTransactionArgument<string>,
+        systemBetId: RawTransactionArgument<number | bigint>
+    ];
+    typeArguments: [
+        string
+    ];
+}
+/** Pending V2 batch ID. A legacy or absent cashout has no ID. */
+export function systemBetCloseOrderId(options: SystemBetCloseOrderIdOptions) {
+    const packageAddress = options.package ?? '@waterx/prediction';
+    const argumentsTypes = [
+        null,
+        'u64'
+    ] satisfies (string | null)[];
+    const parameterNames = ["registry", "systemBetId"];
+    return (tx: Transaction) => tx.moveCall({
+        package: packageAddress,
+        module: 'view',
+        function: 'system_bet_close_order_id',
+        arguments: normalizeMoveArguments(options.arguments, argumentsTypes, parameterNames),
+        typeArguments: options.typeArguments
+    });
+}
 export interface SellableGroupIdsArguments {
     registry: RawTransactionArgument<string>;
     systemBetId: RawTransactionArgument<number | bigint>;

@@ -1,4 +1,3 @@
-import { getPosition } from "~predict/fetch.ts";
 import { cancelClose, confirmClose, requestClose } from "~predict/prediction.ts";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -27,7 +26,7 @@ describe.skipIf(!hasWriteCredentials())("close keeper integration (sign + execut
   it("keeper cancelClose emits CloseCancelled(by_self=false)", async (testCtx) => {
     requireIntegrationKeeper(ctx, testCtx);
     const positionId = await createOpenPosition(ctx);
-    await executeAndFetch(ctx.client, ctx.signer, (tx) => {
+    const request = await executeAndFetch(ctx.client, ctx.signer, (tx) => {
       requestClose(ctx.client, tx, {
         positionId,
         minProceeds: 1n,
@@ -35,11 +34,17 @@ describe.skipIf(!hasWriteCredentials())("close keeper integration (sign + execut
       });
     });
 
+    const closeOrderId = String(
+      expectEvent(request, EVENT_CONTRACT.CloseRequested.suffix, {
+        position_id: String(positionId),
+      }).json.order_id,
+    );
     const result = await executeAndFetch(ctx.client, ctx.keeper!, (tx) => {
-      cancelClose(ctx.client, tx, { positionId });
+      cancelClose(ctx.client, tx, { positionId, closeOrderId });
     });
     const cancelEv = expectEvent(result, EVENT_CONTRACT.CloseCancelled.suffix, {
       position_id: String(positionId),
+      order_id: closeOrderId,
       by_self: false,
     });
     expectEventShape(cancelEv, EVENT_CONTRACT.CloseCancelled);
@@ -48,7 +53,7 @@ describe.skipIf(!hasWriteCredentials())("close keeper integration (sign + execut
   it("keeper confirmClose emits CloseConfirmed with proceeds", async (testCtx) => {
     requireIntegrationKeeper(ctx, testCtx);
     const positionId = await createOpenPosition(ctx);
-    await executeAndFetch(ctx.client, ctx.signer, (tx) => {
+    const request = await executeAndFetch(ctx.client, ctx.signer, (tx) => {
       requestClose(ctx.client, tx, {
         positionId,
         minProceeds: 1n,
@@ -56,11 +61,17 @@ describe.skipIf(!hasWriteCredentials())("close keeper integration (sign + execut
       });
     });
 
+    const closeOrderId = String(
+      expectEvent(request, EVENT_CONTRACT.CloseRequested.suffix, {
+        position_id: String(positionId),
+      }).json.order_id,
+    );
     const result = await executeAndFetch(ctx.client, ctx.keeper!, (tx) => {
-      confirmClose(ctx.client, tx, { positionId, proceeds: 1n });
+      confirmClose(ctx.client, tx, { positionId, closeOrderId, proceeds: 1n });
     });
     const confirmEv = expectEvent(result, EVENT_CONTRACT.CloseConfirmed.suffix, {
       position_id: String(positionId),
+      order_id: closeOrderId,
       proceeds: "1",
     });
     expectEventShape(confirmEv, EVENT_CONTRACT.CloseConfirmed);

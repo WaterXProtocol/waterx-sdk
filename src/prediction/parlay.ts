@@ -177,40 +177,53 @@ export function placeSystemBet(
   return tx;
 }
 
+type CancelTicketClose =
+  | { action: "cancelParlayClose" | "cancelSystemBetClose"; closeOrderId: Raw }
+  | { action: "cancelParlayCloseLegacy" | "cancelSystemBetCloseLegacy"; closeOrderId?: never };
+
 export type ParlayUserAction =
-  | {
-      action:
-        | "cancelParlay"
-        | "cancelParlayClose"
-        | "claimParlay"
-        | "refundParlay"
-        | "cancelSystemBet"
-        | "cancelSystemBetClose";
-    }
-  | { action: "requestParlayClose" | "requestSystemBetClose"; expiresAtMs: Raw };
+  | { action: "cancelParlay" | "claimParlay" | "refundParlay" | "cancelSystemBet" }
+  | { action: "requestParlayClose" | "requestSystemBetClose"; expiresAtMs: Raw }
+  | CancelTicketClose;
+
 const userTarget = {
   cancelParlay: "waterx_prediction::cancel_parlay",
-  requestParlayClose: "waterx_prediction::request_parlay_close",
-  cancelParlayClose: "waterx_prediction::cancel_parlay_close",
+  requestParlayClose: "waterx_prediction::request_parlay_close_v2",
+  cancelParlayClose: "waterx_prediction::cancel_parlay_close_v2",
+  cancelParlayCloseLegacy: "waterx_prediction::cancel_parlay_close",
   claimParlay: "waterx_prediction::claim_parlay",
   refundParlay: "waterx_prediction::refund_parlay",
   cancelSystemBet: "waterx_prediction::cancel_system_bet",
-  requestSystemBetClose: "waterx_prediction::request_system_bet_close",
-  cancelSystemBetClose: "waterx_prediction::cancel_system_bet_close",
+  requestSystemBetClose: "waterx_prediction::request_system_bet_close_v2",
+  cancelSystemBetClose: "waterx_prediction::cancel_system_bet_close_v2",
+  cancelSystemBetCloseLegacy: "waterx_prediction::cancel_system_bet_close",
 } as const;
+
+/** Use the request event's ID for cancellation. Legacy actions only settle pre-V2 requests. */
 export function buildParlayActionTx(
   client: PredictClient,
   p: Base & ParlayUserAction & { ticketId: Raw; tx?: Transaction },
 ): Transaction {
   const tx = p.tx ?? new Transaction();
-  const extras =
-    p.action === "requestParlayClose" || p.action === "requestSystemBetClose"
-      ? [tx.pure.u64(toBigInt(p.expiresAtMs))]
-      : [];
+  const extra: TransactionArgument[] = [];
+  switch (p.action) {
+    case "cancelParlayCloseLegacy":
+    case "cancelSystemBetCloseLegacy":
+      if (p.closeOrderId !== undefined) throw new Error("Legacy close cannot take a closeOrderId");
+      break;
+    case "requestParlayClose":
+    case "requestSystemBetClose":
+      extra.push(tx.pure.u64(toBigInt(p.expiresAtMs)));
+      break;
+    case "cancelParlayClose":
+    case "cancelSystemBetClose":
+      extra.push(tx.pure.u64(toBigInt(p.closeOrderId)));
+      break;
+  }
   call(client, tx, p, userTarget[p.action], [
     ...userArgs(client, tx, p),
     tx.pure.u64(toBigInt(p.ticketId)),
-    ...extras,
+    ...extra,
     clockArg(tx),
   ]);
   return tx;
@@ -231,15 +244,38 @@ export type ParlayKeeperAction =
   | ({ action: "fillParlay" } & Omit<ParlayFillInput, "parlayId">)
   | { action: "fillSystemBet"; fills: readonly ParlayFillInput[] }
   | { action: "resolveParlay" }
-  | { action: "confirmParlayClose"; proceeds: Raw }
-  | { action: "confirmSystemBetClose"; proceeds: readonly ParlayCloseAmountInput[] }
+  | CancelTicketClose
+  | { action: "confirmParlayClose"; closeOrderId: Raw; proceeds: Raw }
+  | {
+      action: "confirmSystemBetClose";
+      closeOrderId: Raw;
+      proceeds: readonly ParlayCloseAmountInput[];
+    }
+  | { action: "confirmParlayCloseLegacy"; closeOrderId?: never; proceeds: Raw }
+  | {
+      action: "confirmSystemBetCloseLegacy";
+      closeOrderId?: never;
+      proceeds: readonly ParlayCloseAmountInput[];
+    }
   | { action: "forceClaimParlay" | "forceRefundParlay" | "rejectSystemBetGroup" };
 
-/** Build a keeper PTB. For rejectSystemBetGroup, ticketId is the child parlay ID. */
+/**
+ * Build a keeper PTB. A System Bet close uses its parent ticket ID and one close
+ * order ID for the entire batch. For rejectSystemBetGroup, use the child ID.
+ * Keep the original request ID on every retry, even if the live view changes.
+ */
 export function buildParlayKeeperTx(
   client: PredictClient,
   p: Base & ParlayKeeperAction & { ticketId: Raw; tx?: Transaction },
 ): Transaction {
+  switch (p.action) {
+    case "cancelParlayClose":
+    case "cancelSystemBetClose":
+    case "cancelParlayCloseLegacy":
+    case "cancelSystemBetCloseLegacy":
+      // Move uses the same entry point and argument order for users and keepers.
+      return buildParlayActionTx(client, p);
+  }
   const tx = p.tx ?? new Transaction();
   const shared = [
     tx.object(resolveGlobalConfig(client, p.globalConfig)),
@@ -288,32 +324,40 @@ export function buildParlayKeeperTx(
       ]);
       break;
     case "confirmParlayClose":
-      call(client, tx, p, "waterx_prediction::confirm_parlay_close", [
-        ...shared,
-        account(),
-        id(),
-        tx.pure.u64(toBigInt(p.proceeds)),
-        clock,
-      ]);
-      break;
+    case "confirmParlayCloseLegacy":
     case "confirmSystemBetClose":
-      assertDistinctParlayIds(p.proceeds);
-      call(client, tx, p, "waterx_prediction::confirm_system_bet_close", [
-        ...shared,
-        account(),
-        id(),
-        tx.makeMoveVec({
-          type: `${pkg}::waterx_prediction::ParlayCloseAmount`,
-          elements: p.proceeds.map(({ parlayId, amount }) =>
-            newParlayCloseAmount({
-              package: pkg,
-              arguments: [toBigInt(parlayId), toBigInt(amount)],
-            })(tx),
-          ),
-        }),
-        clock,
-      ]);
+    case "confirmSystemBetCloseLegacy": {
+      const target = {
+        confirmParlayClose: "waterx_prediction::confirm_parlay_close_v2",
+        confirmSystemBetClose: "waterx_prediction::confirm_system_bet_close_v2",
+        confirmParlayCloseLegacy: "waterx_prediction::confirm_parlay_close",
+        confirmSystemBetCloseLegacy: "waterx_prediction::confirm_system_bet_close",
+      }[p.action];
+      const args = [...shared, account(), id()];
+      if (p.action === "confirmParlayClose" || p.action === "confirmSystemBetClose") {
+        args.push(tx.pure.u64(toBigInt(p.closeOrderId)));
+      } else if (p.closeOrderId !== undefined) {
+        throw new Error("Legacy close cannot take a closeOrderId");
+      }
+      if (p.action === "confirmSystemBetClose" || p.action === "confirmSystemBetCloseLegacy") {
+        assertDistinctParlayIds(p.proceeds);
+        args.push(
+          tx.makeMoveVec({
+            type: `${pkg}::waterx_prediction::ParlayCloseAmount`,
+            elements: p.proceeds.map(({ parlayId, amount }) =>
+              newParlayCloseAmount({
+                package: pkg,
+                arguments: [toBigInt(parlayId), toBigInt(amount)],
+              })(tx),
+            ),
+          }),
+        );
+      } else {
+        args.push(tx.pure.u64(toBigInt(p.proceeds)));
+      }
+      call(client, tx, p, target, [...args, clock]);
       break;
+    }
     case "forceClaimParlay":
     case "forceRefundParlay":
     case "rejectSystemBetGroup": {
@@ -373,6 +417,7 @@ export interface ParlaySnapshot {
   }[];
   stake: string;
   expires_at_ms: string;
+  /** Raw opening field. V2 reuses it for the pending order ID. Use close.self_cancel_after_ms for the close deadline. */
   self_cancel_after_ms: string;
   use_voucher: boolean;
   status: { $kind: ParlayStatus };
@@ -469,6 +514,22 @@ export async function getParentSystemBetId(
   p: TicketLookup,
 ): Promise<string | null> {
   return optionU64.parse(await readTicketView(client, p, "parent_system_bet_id"));
+}
+
+/** Read the pending V2 ID for a standalone ticket or a child in a System Bet batch. */
+export async function getParlayCloseOrderId(
+  client: PredictClient,
+  p: TicketLookup,
+): Promise<string | null> {
+  return optionU64.parse(await readTicketView(client, p, "parlay_close_order_id"));
+}
+
+/** Read the pending V2 batch ID. A missing ID does not authorize a legacy close. */
+export async function getSystemBetCloseOrderId(
+  client: PredictClient,
+  p: TicketLookup,
+): Promise<string | null> {
+  return optionU64.parse(await readTicketView(client, p, "system_bet_close_order_id"));
 }
 
 export async function getSellableSystemBetGroupIds(

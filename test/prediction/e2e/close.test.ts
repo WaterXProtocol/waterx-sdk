@@ -200,8 +200,18 @@ describe(`close pipeline PTB simulate (${predictE2eNetwork})`, () => {
     if (fx.pendingClosePositionId === undefined) {
       guard.skipFixableBySeed(ctx, "pendingClosePositionId", { stage: "request-close" });
     }
+    const { closeOrderId } = await getPosition(client, { positionId: fx.pendingClosePositionId });
+    if (closeOrderId === null) {
+      guard.skipFixableBySeed(ctx, "position with a pending close order", {
+        stage: "request-close",
+      });
+    }
     const txConfirm = new Transaction();
-    confirmClose(client, txConfirm, { positionId: fx.pendingClosePositionId, proceeds: 1n });
+    confirmClose(client, txConfirm, {
+      positionId: fx.pendingClosePositionId,
+      closeOrderId,
+      proceeds: 1n,
+    });
     // Stale-seed guard: a seeded close order drifts out of confirmability as testnet state moves —
     // its expiry+grace passes (EOrderExpired 18) or the underlying market resolves
     // (EMarketAlreadyResolved 12). Both are testnet-state conditions, not code bugs — skip
@@ -220,11 +230,13 @@ describe(`close pipeline PTB simulate (${predictE2eNetwork})`, () => {
       );
     }
     if (confirm.$kind === "FailedTransaction") {
-      throw new Error(`Expected confirm_close simulate success: ${simulateErrorMessage(confirm)}`);
+      throw new Error(
+        `Expected confirm_close_v2 simulate success: ${simulateErrorMessage(confirm)}`,
+      );
     }
 
     const txCancel = new Transaction();
-    cancelClose(client, txCancel, { positionId: fx.pendingClosePositionId });
+    cancelClose(client, txCancel, { positionId: fx.pendingClosePositionId, closeOrderId });
     await expectSimulateSuccess(client, txCancel);
   });
 });
