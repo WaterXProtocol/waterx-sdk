@@ -28,6 +28,8 @@ from the version number alone.
 
 - **Breaking**. Predict keeper `confirmClose` and `cancelClose` require `closeOrderId` from the original `CloseRequested.order_id`. They call `confirm_close_v2` and `cancel_close_v2` so the contract checks the exact position and close order pair. Parlay and System Bet close actions now use V2 and require the request's `close_order_id` as `closeOrderId` for confirmation and cancellation. Use the explicit `Legacy` action suffix only for pending requests created before the upgrade (#111).
 
+- Build and test with `@mysten/sui` 3.1.2 and allow it as a peer alongside the existing 2.x range. ([#110](https://github.com/WaterXProtocol/waterx-sdk/pull/110))
+
 ## [7.0.0] - 2026-11-16
 
 _MAJOR: the SDK is aligned with perp contract v4 (queued execution, waterx-contract #167) and
