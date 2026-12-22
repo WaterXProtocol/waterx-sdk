@@ -16,6 +16,20 @@ from the version number alone.
 
 ## [Unreleased]
 
+## [7.1.0] - 2026-12-22
+
+_MINOR that carries one BREAKING change, on the Predict cashout path: keeper `confirmClose` and
+`cancelClose` require `closeOrderId`, taken from the original `CloseRequested.order_id`, and call
+`confirm_close_v2` / `cancel_close_v2` (waterx-contract #185, Predict logical v12). The calls are
+not gated on the config's package version: they fail against a `waterx_prediction` package
+without the V2 entry points, so the config document must pin the upgraded package before a keeper
+adopts this release. The parlay and System Bet builders are new since 7.0.0 and use the V2 close
+entry points from the start; a consumer of the `7.0.1-dev.59` prerelease must pass `closeOrderId`
+to their close cancellations and confirmations, or use the explicit `Legacy` actions for requests
+made before the upgrade. Everything else is additive: Predict parlay and System Bet tickets
+(waterx-contract #176), same-PTB account IDs for the custody mint builders, and `@mysten/sui`
+3.1.2 as an allowed peer._
+
 ### Added
 
 - `mintCredit`, `mintCreditToAccount`, and `custodyMint` accept a PTB account ID result, so the credit can be minted to an account created in the same transaction. ([#112](https://github.com/WaterXProtocol/waterx-sdk/pull/112))
