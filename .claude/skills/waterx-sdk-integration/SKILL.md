@@ -113,8 +113,9 @@ client.account.createAccount(tx, { alias: "alice" });
 const exec = await client.perp.signAndExecuteTransaction({ transaction: tx, signer });
 const digest = exec.Transaction?.digest ?? "";
 
-// The id is NOT a builder return value — read it back off the digest. Decode the
-// event's `bcs`, never its `json`: only the BCS layout is the Move struct itself.
+// Read the concrete id from the executed transaction for storage or later PTBs.
+// Decode the event's `bcs`, never its `json`: only the BCS layout is the Move
+// struct itself.
 // (`as const` is load-bearing — it is what types `events` as present.)
 const res = await client.perp.grpcClient.getTransaction({
   digest,
@@ -136,8 +137,25 @@ Collateral must sit **inside** the account. Depositing is two calls in one PTB:
 `direct_rule::consume_deposit_direct(req)` finalizes it. Leaving out the second call is a
 build error, not a silent no-op.
 
-Cross-chain CREDIT (`credit.ts`) and the native PSM (`custody.ts`) are the other funding
-routes.
+Cross-chain CREDIT and the native PSM are the other funding routes. With the native
+PSM, you can create and fund an account in one PTB. The `createAccount` builder
+returns a transaction argument usable by later commands in that PTB.
+
+```ts
+const tx = new Transaction();
+const newAccountId = client.account.createAccount(tx, { alias: "alice" });
+client.account.mintCreditToAccount(tx, {
+  accountId: newAccountId,
+  assetCoin, // Coin<T> argument from this transaction
+  assetType, // registered backing coin's Move type
+});
+```
+
+`mintCreditToAccount` appends both mint and deposit. You can also pass
+`newAccountId` to `custodyMint` and pass the returned request to
+`consumeCreditDeposit` in the same PTB. For a Predict order in that PTB, pass the
+same account argument to `client.predict.placeOrder` and match the order's
+settlement credit to the funding credit.
 
 ## Step 5 — Build → simulate → execute
 

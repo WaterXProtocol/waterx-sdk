@@ -345,8 +345,8 @@ export function executeWithdrawalNative(
 // ============================================================================
 
 export interface CustodyMintParams {
-  /** wxa account ID the minted CREDIT lands in. */
-  accountId: string;
+  /** Destination wxa account ID. Accepts a same-PTB createAccount result. */
+  accountId: string | TransactionArgument;
   /** `Coin<T>` of the native backing asset. */
   assetCoin: TransactionArgument;
   /** Fully-qualified backing asset Move type `T`. */

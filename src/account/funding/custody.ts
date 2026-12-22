@@ -28,8 +28,8 @@ import { resolveCreditStack } from "../credit-stack.ts";
 // ============================================================================
 
 export interface MintCreditParams {
-  /** wxa account ID the minted CREDIT is deposited into (also the partner-fee key). */
-  accountId: string;
+  /** Destination wxa account ID (also the partner-fee key). Accepts a same-PTB createAccount result. */
+  accountId: string | TransactionArgument;
   /** `Coin<T>` of the backing asset to convert. */
   assetCoin: TransactionArgument;
   /** Fully-qualified backing-asset Move type `T` (must be registered on the vault). */
