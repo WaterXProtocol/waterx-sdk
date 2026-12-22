@@ -18,7 +18,7 @@ from the version number alone.
 
 ### Added
 
-- `mintCredit` and `mintCreditToAccount` accept a PTB account ID result, so the credit can be minted to an account created in the same transaction. ([#112](https://github.com/WaterXProtocol/waterx-sdk/pull/112))
+- `mintCredit`, `mintCreditToAccount`, and `custodyMint` accept a PTB account ID result, so the credit can be minted to an account created in the same transaction. ([#112](https://github.com/WaterXProtocol/waterx-sdk/pull/112))
 
 - Build and read Predict v9 parlay and system-bet tickets with [contract #176 at `94bc8af`](https://github.com/WaterXProtocol/waterx-contract/tree/94bc8afea224376919bee50477c8c1fa10e65a77/waterx_prediction). System-bet placement takes complete leg groups, keeper fill and cashout amounts are keyed by child parlay ID, and user close requests contain only an expiry. The SDK exposes parent-ID and sellable-group views and the registry's tracked obligations through `predictionViewCalls.parlayPool`. Keepers can reject an unfilled child by its parlay ID. `predictionEventTypes.VoucherParlayPositionSettled` decodes terminal voucher losses, winning payments, and void refunds. ([#108](https://github.com/WaterXProtocol/waterx-sdk/pull/108))
 

@@ -2,6 +2,7 @@ import { Transaction } from "@mysten/sui/transactions";
 import { describe, expect, it } from "vitest";
 
 import { createAccount } from "../../../src/account/account.ts";
+import { consumeCreditDeposit, custodyMint } from "../../../src/account/funding/credit.ts";
 import {
   mintCredit,
   mintCreditFromRequest,
@@ -75,11 +76,24 @@ describe("user/custody PTB builders (native_custody)", () => {
     expect(tx.getData().commands?.length).toBe(2);
   });
 
-  it("mints and deposits to an account created in the same PTB", () => {
+  it.each([
+    { name: "mintCreditToAccount", mintAndDeposit: mintCreditToAccount },
+    {
+      name: "custodyMint",
+      mintAndDeposit: (
+        client: Parameters<typeof custodyMint>[0],
+        tx: Transaction,
+        params: Parameters<typeof custodyMint>[2],
+      ) => {
+        const depositRequest = custodyMint(client, tx, params);
+        consumeCreditDeposit(client, tx, { depositRequest, creditType: params.creditType });
+      },
+    },
+  ])("$name funds an account created in the same PTB", ({ mintAndDeposit }) => {
     const tx = new Transaction();
     const newAccountId = createAccount(client, tx, { alias: "new account" });
 
-    mintCreditToAccount(client, tx, {
+    mintAndDeposit(client, tx, {
       accountId: newAccountId,
       assetCoin: tx.object(PTB_DUMMY_DEPOSIT_COIN),
       assetType: MOCK_CUSTODY_ASSET_TYPE,
