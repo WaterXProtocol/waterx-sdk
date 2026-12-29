@@ -19,7 +19,7 @@ from the version number alone.
 ### Added
 
 - Predict Keeper PTB builders `forceClose` and `forceSell` for the v13 contract
-  (waterx-contract #188). The latter accepts a raw zero payout.
+  (waterx-contract #188, SDK #113). The latter accepts a raw zero payout.
 
 ## [7.1.0] - 2026-12-22
 
