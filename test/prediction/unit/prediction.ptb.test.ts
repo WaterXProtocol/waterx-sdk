@@ -148,13 +148,14 @@ describe("prediction PTB builders", () => {
   });
 
   it("builds forced closes and accepts an explicit zero payout for force sell", () => {
+    const expectedAccountId = "0x" + "ab".repeat(32);
     const close = new Transaction();
-    forceClose(client, close, { positionId: 8n });
+    forceClose(client, close, { positionId: 8n, expectedShares: 9n, expectedAccountId });
     const sell = new Transaction();
     forceSell(client, sell, { positionId: 8n, expectedShares: 9007199254740993n, proceeds: 0n });
 
     for (const [tx, target, expected] of [
-      [close, "force_close", ["8"]],
+      [close, "force_close", ["8", "9", expectedAccountId]],
       [sell, "force_sell", ["8", "9007199254740993", "0"]],
     ] as const) {
       const { commands, inputs } = tx.getData();
@@ -162,9 +163,12 @@ describe("prediction PTB builders", () => {
       const call = commands.at(-1)!.MoveCall!;
       expect(call.function).toBe(target);
       expect(call.arguments[1]).toMatchObject({ NestedResult: [0, 0] });
-      const values = call.arguments.slice(4, -1).map((arg) => {
-        if (arg.$kind !== "Input") throw new Error("Expected a pure u64 input");
-        return bcs.u64().parse(fromBase64(inputs[arg.Input]!.Pure!.bytes));
+      const values = call.arguments.slice(4, -1).map((arg, i) => {
+        if (arg.$kind !== "Input") throw new Error("Expected a pure input");
+        const bytes = fromBase64(inputs[arg.Input]!.Pure!.bytes);
+        return target === "force_close" && i === 2
+          ? bcs.Address.parse(bytes)
+          : bcs.u64().parse(bytes);
       });
       expect(values).toEqual(expected);
     }

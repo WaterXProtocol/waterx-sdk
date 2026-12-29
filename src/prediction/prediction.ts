@@ -463,24 +463,34 @@ export interface ForceClaimParams extends KeeperBaseParams {
   positionId: bigint | number | string;
 }
 
-export interface ForceCloseParams extends KeeperBaseParams {
+interface ForcePositionParams extends KeeperBaseParams {
   positionId: bigint | number | string;
+  /** Raw filled shares when the position was read. */
+  expectedShares: bigint | number | string;
 }
 
-export interface ForceSellParams extends ForceCloseParams {
-  /** Raw filled shares when the proceeds were quoted. */
-  expectedShares: bigint | number | string;
+export interface ForceCloseParams extends ForcePositionParams {
+  /** WaterX trading account that held the position when it was read. */
+  expectedAccountId: string;
+}
+
+export interface ForceSellParams extends ForcePositionParams {
   /** Raw gross quote before voucher cost is deducted. Zero is valid. */
   proceeds: bigint | number | string;
 }
 
-function forceCloseArguments(client: PredictClient, tx: Transaction, params: ForceCloseParams) {
+function forcePositionArguments(
+  client: PredictClient,
+  tx: Transaction,
+  params: ForcePositionParams,
+) {
   return [
     tx.object(resolveGlobalConfig(client, params.globalConfig)),
     createAccountRequest(client, tx, params),
     tx.object(resolveMarketRegistry(client, params.marketRegistry)),
     tx.object(resolveAccountRegistry(client, params.accountRegistry)),
     tx.pure.u64(toBigInt(params.positionId)),
+    tx.pure.u64(toBigInt(params.expectedShares)),
   ];
 }
 
@@ -492,7 +502,11 @@ export function forceClose(
   tx.moveCall({
     target: `${resolvePackageId(client, params.packageId)}::waterx_prediction::force_close`,
     typeArguments: [resolveSettlementCoinType(client, params.settlementCoinType)],
-    arguments: [...forceCloseArguments(client, tx, params), clockArg(tx)],
+    arguments: [
+      ...forcePositionArguments(client, tx, params),
+      tx.pure.id(params.expectedAccountId),
+      clockArg(tx),
+    ],
   });
   return tx;
 }
@@ -506,8 +520,7 @@ export function forceSell(
     target: `${resolvePackageId(client, params.packageId)}::waterx_prediction::force_sell`,
     typeArguments: [resolveSettlementCoinType(client, params.settlementCoinType)],
     arguments: [
-      ...forceCloseArguments(client, tx, params),
-      tx.pure.u64(toBigInt(params.expectedShares)),
+      ...forcePositionArguments(client, tx, params),
       tx.pure.u64(toBigInt(params.proceeds)),
       clockArg(tx),
     ],

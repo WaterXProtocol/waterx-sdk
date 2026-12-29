@@ -149,8 +149,9 @@ export function predictOpsDualPathCases(client: PredictClient): PredictDualPathC
     ),
     caseMutate(
       "forceClose",
-      (c, tx) => forceClose(c, tx, { positionId: 2n }),
-      (p, tx) => p.forceClose(tx, { positionId: 2n }),
+      (c, tx) =>
+        forceClose(c, tx, { positionId: 2n, expectedShares: 5n, expectedAccountId: "0x4" }),
+      (p, tx) => p.forceClose(tx, { positionId: 2n, expectedShares: 5n, expectedAccountId: "0x4" }),
     ),
     caseMutate(
       "forceSell",
