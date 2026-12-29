@@ -470,7 +470,7 @@ export interface ForceCloseParams extends KeeperBaseParams {
 export interface ForceSellParams extends ForceCloseParams {
   /** Raw filled shares when the proceeds were quoted. */
   expectedShares: bigint | number | string;
-  /** Raw settlement-asset payout. Zero is valid. */
+  /** Raw gross quote before voucher cost is deducted. Zero is valid. */
   proceeds: bigint | number | string;
 }
 
