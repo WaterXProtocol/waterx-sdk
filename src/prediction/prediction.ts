@@ -463,27 +463,18 @@ export interface ForceClaimParams extends KeeperBaseParams {
   positionId: bigint | number | string;
 }
 
-interface ForcePositionParams extends KeeperBaseParams {
+export interface ForceCloseParams extends KeeperBaseParams {
   positionId: bigint | number | string;
   /** Raw filled shares when the position was read. */
   expectedShares: bigint | number | string;
 }
 
-export interface ForceCloseParams extends ForcePositionParams {
-  /** WaterX trading account that held the position when it was read. */
-  expectedAccountId: string;
-}
-
-export interface ForceSellParams extends ForcePositionParams {
+export interface ForceSellParams extends ForceCloseParams {
   /** Raw gross quote before voucher cost is deducted. Zero is valid. */
   proceeds: bigint | number | string;
 }
 
-function forcePositionArguments(
-  client: PredictClient,
-  tx: Transaction,
-  params: ForcePositionParams,
-) {
+function forcePositionArguments(client: PredictClient, tx: Transaction, params: ForceCloseParams) {
   return [
     tx.object(resolveGlobalConfig(client, params.globalConfig)),
     createAccountRequest(client, tx, params),
@@ -502,11 +493,7 @@ export function forceClose(
   tx.moveCall({
     target: `${resolvePackageId(client, params.packageId)}::waterx_prediction::force_close`,
     typeArguments: [resolveSettlementCoinType(client, params.settlementCoinType)],
-    arguments: [
-      ...forcePositionArguments(client, tx, params),
-      tx.pure.id(params.expectedAccountId),
-      clockArg(tx),
-    ],
+    arguments: [...forcePositionArguments(client, tx, params), clockArg(tx)],
   });
   return tx;
 }
