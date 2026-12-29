@@ -11,6 +11,8 @@ import {
   confirmClose,
   fillOrder,
   forceClaim,
+  forceClose,
+  forceSell,
   outcomeArg,
   placeOrder,
   requestClose,
@@ -144,6 +146,16 @@ export function predictOpsDualPathCases(client: PredictClient): PredictDualPathC
       "forceClaim",
       (c, tx) => forceClaim(c, tx, { positionId: 2n }),
       (p, tx) => p.forceClaim(tx, { positionId: 2n }),
+    ),
+    caseMutate(
+      "forceClose",
+      (c, tx) => forceClose(c, tx, { positionId: 2n }),
+      (p, tx) => p.forceClose(tx, { positionId: 2n }),
+    ),
+    caseMutate(
+      "forceSell",
+      (c, tx) => forceSell(c, tx, { positionId: 2n, expectedShares: 5n, proceeds: 0n }),
+      (p, tx) => p.forceSell(tx, { positionId: 2n, expectedShares: 5n, proceeds: 0n }),
     ),
     caseMutate(
       "batchForceClaim",
