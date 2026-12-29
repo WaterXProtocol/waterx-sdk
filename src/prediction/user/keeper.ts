@@ -6,6 +6,8 @@ export {
   confirmClose,
   fillOrder,
   forceClaim,
+  forceClose,
+  forceSell,
   outcomeArg,
   resolveMarket,
 } from "../prediction.ts";
@@ -17,5 +19,7 @@ export type {
   ConfirmCloseParams,
   FillOrderParams,
   ForceClaimParams,
+  ForceCloseParams,
+  ForceSellParams,
   ResolveMarketParams,
 } from "../prediction.ts";

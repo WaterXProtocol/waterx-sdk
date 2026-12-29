@@ -463,6 +463,58 @@ export interface ForceClaimParams extends KeeperBaseParams {
   positionId: bigint | number | string;
 }
 
+export interface ForceCloseParams extends KeeperBaseParams {
+  positionId: bigint | number | string;
+  /** Raw filled shares when the position was read. */
+  expectedShares: bigint | number | string;
+}
+
+export interface ForceSellParams extends ForceCloseParams {
+  /** Raw gross quote before voucher cost is deducted. Zero is valid. */
+  proceeds: bigint | number | string;
+}
+
+function forcePositionArguments(client: PredictClient, tx: Transaction, params: ForceCloseParams) {
+  return [
+    tx.object(resolveGlobalConfig(client, params.globalConfig)),
+    createAccountRequest(client, tx, params),
+    tx.object(resolveMarketRegistry(client, params.marketRegistry)),
+    tx.object(resolveAccountRegistry(client, params.accountRegistry)),
+    tx.pure.u64(toBigInt(params.positionId)),
+    tx.pure.u64(toBigInt(params.expectedShares)),
+  ];
+}
+
+export function forceClose(
+  client: PredictClient,
+  tx: Transaction,
+  params: ForceCloseParams,
+): Transaction {
+  tx.moveCall({
+    target: `${resolvePackageId(client, params.packageId)}::waterx_prediction::force_close`,
+    typeArguments: [resolveSettlementCoinType(client, params.settlementCoinType)],
+    arguments: [...forcePositionArguments(client, tx, params), clockArg(tx)],
+  });
+  return tx;
+}
+
+export function forceSell(
+  client: PredictClient,
+  tx: Transaction,
+  params: ForceSellParams,
+): Transaction {
+  tx.moveCall({
+    target: `${resolvePackageId(client, params.packageId)}::waterx_prediction::force_sell`,
+    typeArguments: [resolveSettlementCoinType(client, params.settlementCoinType)],
+    arguments: [
+      ...forcePositionArguments(client, tx, params),
+      tx.pure.u64(toBigInt(params.proceeds)),
+      clockArg(tx),
+    ],
+  });
+  return tx;
+}
+
 export function forceClaim(
   client: PredictClient,
   tx: Transaction,

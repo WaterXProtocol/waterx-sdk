@@ -13,6 +13,8 @@ import {
   confirmClose,
   fillOrder,
   forceClaim,
+  forceClose,
+  forceSell,
   outcomeArg,
   placeOrder,
   requestClose,
@@ -143,6 +145,29 @@ describe("prediction PTB builders", () => {
     const txResolve = new Transaction();
     resolveMarket(client, txResolve, { marketId: "0x02", outcome: "YES" });
     expect(listMoveCalls(txResolve)).toMatchSnapshot();
+  });
+
+  it("builds forced closes and accepts an explicit zero payout for force sell", () => {
+    const close = new Transaction();
+    forceClose(client, close, { positionId: 8n, expectedShares: 9n });
+    const sell = new Transaction();
+    forceSell(client, sell, { positionId: 8n, expectedShares: 9007199254740993n, proceeds: 0n });
+
+    for (const [tx, target, expected] of [
+      [close, "force_close", ["8", "9"]],
+      [sell, "force_sell", ["8", "9007199254740993", "0"]],
+    ] as const) {
+      const { commands, inputs } = tx.getData();
+      expect(commands[0]?.MoveCall?.function).toBe("request");
+      const call = commands.at(-1)!.MoveCall!;
+      expect(call.function).toBe(target);
+      expect(call.arguments[1]).toMatchObject({ NestedResult: [0, 0] });
+      const values = call.arguments.slice(4, -1).map((arg) => {
+        if (arg.$kind !== "Input") throw new Error("Expected a pure u64 input");
+        return bcs.u64().parse(fromBase64(inputs[arg.Input]!.Pure!.bytes));
+      });
+      expect(values).toEqual(expected);
+    }
   });
 
   it("batchForceClaim rejects empty positionIds", () => {

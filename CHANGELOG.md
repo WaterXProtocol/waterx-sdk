@@ -16,6 +16,13 @@ from the version number alone.
 
 ## [Unreleased]
 
+### Added
+
+- Predict Keeper PTB builders `forceClose` and `forceSell` require the upgraded package
+  that exposes both entrypoints (waterx-contract #188, SDK #113). Force sell accepts a raw
+  gross quote including zero. The contract subtracts consumed voucher cost when applicable.
+  Force close requires the position ID and expected filled shares.
+
 ## [7.1.0] - 2026-12-22
 
 _MINOR that carries one BREAKING change, on the Predict cashout path: keeper `confirmClose` and
